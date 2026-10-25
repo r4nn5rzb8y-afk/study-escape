@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Study Escape — Đăng nhập</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--navy);
+      padding: 1rem;
+    }
+
+    .auth-page { width: 100%; max-width: 420px; }
+
+    /* ── Card ── */
+    .auth-card {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,.22);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(99,102,241,.1);
+    }
+    .auth-card-top {
+      height: 4px;
+      background: linear-gradient(90deg, #6366F1, #818CF8, #6366F1);
+      background-size: 200% 100%;
+      animation: shimmer 3s linear infinite;
+    }
+    @keyframes shimmer { 0%{background-position:0%} 100%{background-position:200%} }
+
+    .auth-card-body { padding: 2rem; }
+
+    /* ── Logo ── */
+    .auth-logo { text-align: center; margin-bottom: 1.75rem; }
+    .auth-logo-icon {
+      font-size: 2.8rem; display: block; margin-bottom: .5rem;
+      animation: float 3s ease-in-out infinite;
+    }
+    .auth-logo-name {
+      font-size: 1.4rem; font-weight: 900; letter-spacing: -1px;
+      background: linear-gradient(135deg,#fff,#818CF8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .auth-logo-sub { font-size: .8rem; color: var(--gray); margin-top: .3rem; }
+
+    /* ── Status message ── */
+    .auth-msg {
+      border-radius: 10px; padding: .65rem .9rem;
+      font-size: .82rem; line-height: 1.55;
+      display: none; margin-bottom: 1.1rem;
+      align-items: flex-start; gap: .5rem;
+    }
+    .auth-msg.show { display: flex; }
+    .auth-msg.info    { background: rgba(99,102,241,.1);  border:1px solid rgba(99,102,241,.25); color: var(--indigo2); }
+    .auth-msg.success { background: rgba(34,197,94,.1);   border:1px solid rgba(34,197,94,.25);  color: #4ADE80; }
+    .auth-msg.error   { background: rgba(239,68,68,.1);   border:1px solid rgba(239,68,68,.25);  color: #F87171; }
+    .auth-msg.warning { background: rgba(245,158,11,.1);  border:1px solid rgba(245,158,11,.25); color: var(--warning); }
+    .msg-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Sign-in panel ── */
+    .signin-panel { animation: fadeInUp .3s ease; }
+    @keyframes fadeInUp {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .signin-headline {
+      font-size: .88rem; font-weight: 600; color: var(--gray2);
+      text-align: center; margin-bottom: 1.5rem; line-height: 1.6;
+    }
+
+    /* ── Google button ── */
+    .btn-google {
+      width: 100%; height: 50px;
+      background: #fff; color: #1a1a2e;
+      border: none; border-radius: 13px;
+      font-size: .95rem; font-weight: 700; cursor: pointer;
+      font-family: var(--font); transition: all .2s;
+      display: flex; align-items: center; justify-content: center; gap: .75rem;
+      box-shadow: 0 2px 12px rgba(0,0,0,.15);
+      margin-bottom: 1rem;
+    }
+    .btn-google:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(0,0,0,.22); }
+    .btn-google:active { transform: translateY(0); }
+    .btn-google:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-google svg { flex-shrink: 0; }
+
+    /* Spinner inside button */
+    .spin {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2.5px solid rgba(26,26,46,.2);
+      border-top-color: #1a1a2e;
+      animation: spin .65s linear infinite; flex-shrink: 0;
+    }
+
+    /* ── Guest link ── */
+    .guest-link {
+      display: block; text-align: center;
+      font-size: .78rem; color: var(--gray);
+      cursor: pointer; transition: color .2s;
+      background: none; border: none; font-family: var(--font);
+      width: 100%; padding: .35rem 0;
+    }
+    .guest-link:hover { color: var(--indigo2); }
+
+    /* ── Feature list ── */
+    .feature-list {
+      display: flex; flex-direction: column; gap: .55rem;
+      margin: 1.5rem 0 0;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(99,102,241,.12);
+    }
+    .feature-item {
+      display: flex; align-items: center; gap: .65rem;
+      font-size: .78rem; color: var(--gray);
+    }
+    .feature-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--indigo); flex-shrink: 0;
+    }
+
+    /* ── Logged-in panel ── */
+    .logged-in-panel { display: none; animation: fadeInUp .3s ease; }
+    .logged-in-panel.active { display: block; }
+
+    .user-profile-card {
+      background: var(--navy3);
+      border: 1px solid rgba(34,197,94,.25);
+      border-radius: 14px; padding: 1.1rem;
+      display: flex; align-items: center; gap: .9rem;
+      margin-bottom: 1.25rem;
+    }
+    .user-ava {
+      width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
+      background: var(--indigo); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; font-weight: 700; overflow: hidden;
+      border: 2px solid rgba(34,197,94,.4);
+    }
+    .user-ava img { width: 100%; height: 100%; object-fit: cover; }
+    .user-name  { font-size: .95rem; font-weight: 700; margin-bottom: .15rem; }
+    .user-email { font-size: .72rem; color: var(--gray); margin-bottom: .3rem; }
+    .user-provider-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: .67rem; font-weight: 600; padding: 2px 8px;
+      border-radius: 999px; background: rgba(99,102,241,.15); color: var(--indigo2);
+    }
+
+    /* Progress section */
+    .progress-section { margin-bottom: 1.1rem; }
+    .progress-title {
+      font-size: .72rem; font-weight: 700; color: var(--gray);
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: .6rem;
+    }
+    .progress-empty { font-size: .78rem; color: var(--gray); text-align: center; padding: .65rem; }
+    .prog-row {
+      display: flex; align-items: center; gap: .55rem;
+      padding: .45rem .6rem;
+      background: var(--navy3); border-radius: 9px; margin-bottom: .3rem;
+      font-size: .78rem;
+    }
+    .prog-topic { flex: 1; color: var(--gray2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prog-stars { color: var(--warning); font-size: .7rem; }
+    .prog-score { color: var(--indigo2); font-weight: 700; font-size: .75rem; }
+    .prog-room  { font-size: .68rem; color: var(--gray); min-width: 52px; text-align: right; }
+
+    /* Action buttons */
+    .acct-actions { display: flex; flex-direction: column; gap: .55rem; }
+    .btn-go {
+      height: 44px; border-radius: 11px; border: none;
+      font-size: .88rem; font-weight: 700; cursor: pointer;
+      font-family: var(--font); transition: all .2s;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .btn-go.primary   { background: var(--indigo); color: #fff; }
+    .btn-go.primary:hover  { background: var(--indigo3); transform: translateY(-1px); }
+    .btn-go.secondary { background: transparent; color: var(--light); border: 1.5px solid rgba(255,255,255,.15); }
+    .btn-go.secondary:hover { border-color: var(--indigo2); color: var(--indigo2); }
+    .btn-go.danger    { background: transparent; color: var(--danger); border: 1.5px solid rgba(239,68,68,.25); }
+    .btn-go.danger:hover  { background: rgba(239,68,68,.1); }
+
+    /* Back link */
+    .back-row { text-align: center; margin-top: 1.1rem; }
+    .back-link {
+      font-size: .75rem; color: var(--gray); text-decoration: none;
+      display: inline-flex; align-items: center; gap: 4px; transition: color .2s;
+      background: none; border: none; font-family: var(--font); cursor: pointer;
+    }
+    .back-link:hover { color: var(--indigo2); }
+  </style>
+</head>
+<body>
+
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-card-top"></div>
+    <div class="auth-card-body">
+
+      <!-- Logo -->
+      <div class="auth-logo">
+        <img src="logo.svg" alt="Study Escape Logo" style="height:180px;width:auto;margin:0 auto .5rem;display:block;"/>
+        <div class="auth-logo-sub">Học kiến thức qua trò chơi</div>
+      </div>
+
+      <!-- Global status message -->
+      <div class="auth-msg" id="globalMsg">
+        <span class="msg-icon" id="globalMsgIcon">ℹ️</span>
+        <span id="globalMsgText"></span>
+      </div>
+
+      <!-- ══ SIGN-IN PANEL (shown when logged out) ══ -->
+      <div class="signin-panel" id="signinPanel">
+
+        <p class="signin-headline">
+          Đăng nhập để lưu tiến độ và tiếp tục hành trình của bạn.
+        </p>
+
+        <!-- Single Google button -->
+        <button class="btn-google" id="googleBtn" onclick="doGoogleSignIn()">
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          Tiếp tục với Google
+        </button>
+
+        <button class="guest-link" onclick="goGuest()">
+          Tiếp tục không đăng nhập →
+        </button>
+
+        <!-- Why sign in -->
+        <div class="feature-list">
+          <div class="feature-item"><div class="feature-dot"></div>Lưu tiến độ tự động sau mỗi phòng</div>
+          <div class="feature-item"><div class="feature-dot"></div>Đồng bộ điểm số giữa các thiết bị</div>
+          <div class="feature-item"><div class="feature-dot"></div>Tài khoản được tạo tự động lần đầu đăng nhập</div>
+        </div>
+
+      </div><!-- /signinPanel -->
+
+      <!-- ══ LOGGED-IN PANEL (shown when authenticated) ══ -->
+      <div class="logged-in-panel" id="loggedInPanel">
+
+        <!-- User profile -->
+        <div class="user-profile-card">
+          <div class="user-ava" id="userAva">?</div>
+          <div>
+            <div class="user-name"  id="uName">Người dùng</div>
+            <div class="user-email" id="uEmail">—</div>
+            <span class="user-provider-badge">🔵 Google</span>
+          </div>
+        </div>
+
+        <!-- Saved progress -->
+        <div class="progress-section">
+          <div class="progress-title">📊 Tiến độ đã lưu</div>
+          <div id="progressList">
+            <div class="progress-empty">Đang tải...</div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="acct-actions">
+          <button class="btn-go primary"   onclick="goPlay()">🚀 Bắt đầu chơi</button>
+          <button class="btn-go secondary" onclick="goMap()">🗺️ Xem bản đồ tiến độ</button>
+          <button class="btn-go danger"    onclick="doSignOut()">Đăng xuất</button>
+        </div>
+
+      </div><!-- /loggedInPanel -->
+
+      <!-- Back to home -->
+      <div class="back-row">
+        <a class="back-link" href="index.html">← Về trang chủ</a>
+      </div>
+
+    </div><!-- /auth-card-body -->
+  </div><!-- /auth-card -->
+</div><!-- /auth-page -->
+
+<!-- Firebase SDK — same version and structure as auth.js -->
+<script type="module">
+import { initializeApp }  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getFirestore, doc, setDoc, collection, getDocs, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ── Firebase config — identical to js/auth.js ─────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyAsjVyopkrf_xn2w-2HllGNLiYPoDC_k7I",
+  authDomain:        "test-91b93.firebaseapp.com",
+  projectId:         "test-91b93",
+  storageBucket:     "test-91b93.appspot.com",
+  messagingSenderId: "532268191245",
+  appId:             "1:532268191245:web:78faa3efab940574b34f44"
+};
+// ─────────────────────────────────────────────────────────────────────────
+
+const app      = initializeApp(firebaseConfig);
+const auth     = getAuth(app);
+const db       = getFirestore(app);
+const provider = new GoogleAuthProvider();
+provider.addScope('email');
+provider.addScope('profile');
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function showMsg(text, type = 'info') {
+  const icons = { info: 'ℹ️', success: '✅', error: '❌', warning: '⚠️' };
+  const el = document.getElementById('globalMsg');
+  el.className = `auth-msg show ${type}`;
+  document.getElementById('globalMsgIcon').textContent = icons[type] || 'ℹ️';
+  document.getElementById('globalMsgText').textContent = text;
+}
+function hideMsg() {
+  document.getElementById('globalMsg').classList.remove('show');
+}
+
+function setBtnLoading(loading) {
+  const btn = document.getElementById('googleBtn');
+  btn.disabled = loading;
+  btn.innerHTML = loading
+    ? `<div class="spin"></div><span>Đang đăng nhập...</span>`
+    : `<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+       </svg>Tiếp tục với Google`;
+}
+
+function mapError(code) {
+  const map = {
+    'auth/popup-closed-by-user':      'Đăng nhập bị huỷ. Hãy thử lại.',
+    'auth/cancelled-popup-request':   'Đăng nhập bị huỷ. Hãy thử lại.',
+    'auth/popup-blocked':             'Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép popup từ trang này.',
+    'auth/network-request-failed':    'Lỗi mạng. Kiểm tra kết nối internet.',
+    'auth/too-many-requests':         'Quá nhiều lần thử. Hãy thử lại sau.',
+    'auth/unauthorized-domain':       'Tên miền này chưa được thêm vào Firebase Console → Authentication → Authorized domains.',
+    'auth/operation-not-allowed':     'Google Sign-In chưa được bật. Vào Firebase Console → Authentication → Sign-in method → bật Google.',
+  };
+  return map[code] || `Đăng nhập thất bại (${code}). Hãy thử lại.`;
+}
+
+// ── Auth state listener ───────────────────────────────────────────────────
+onAuthStateChanged(auth, async user => {
+  if (user) {
+    showLoggedIn(user);
+    await saveUserProfile(user);
+    await loadProgress(user.uid);
+  } else {
+    showSignIn();
+  }
+});
+
+// ── Firestore: save user profile ─────────────────────────────────────────
+async function saveUserProfile(user) {
+  try {
+    await setDoc(doc(db, 'users', user.uid), {
+      displayName: user.displayName || '',
+      email:       user.email       || '',
+      photoURL:    user.photoURL    || '',
+      provider:    'google.com',
+      updatedAt:   serverTimestamp(),
+    }, { merge: true });          // merge:true — never overwrites existing progress
+  } catch (e) {
+    console.warn('saveUserProfile:', e.message);
+  }
+}
+
+// ── Firestore: load progress ──────────────────────────────────────────────
+async function loadProgress(uid) {
+  const listEl = document.getElementById('progressList');
+  try {
+    const snap = await getDocs(collection(db, 'users', uid, 'progress'));
+    if (snap.empty) {
+      listEl.innerHTML = '<div class="progress-empty">Chưa có tiến độ nào được lưu.</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    const progressData = {};
+    snap.forEach(d => {
+      const p = d.data();
+      progressData[d.id] = p;
+      const row = document.createElement('div');
+      row.className = 'prog-row';
+      row.innerHTML = `
+        <span class="prog-topic">${p.topic || '—'}</span>
+        <span class="prog-room">Phòng ${p.roomNum || '?'}</span>
+        <span class="prog-stars">${'⭐'.repeat(Math.max(0, p.stars || 0))}</span>
+        <span class="prog-score">${p.score || 0}đ</span>`;
+      listEl.appendChild(row);
+    });
+    // Cache for offline use by other pages
+    sessionStorage.setItem('progressData', JSON.stringify(progressData));
+  } catch (e) {
+    listEl.innerHTML = '<div class="progress-empty">Không thể tải tiến độ.</div>';
+    console.error('loadProgress:', e.message);
+  }
+}
+
+// ── UI: show sign-in form ─────────────────────────────────────────────────
+function showSignIn() {
+  document.getElementById('signinPanel').style.display   = '';
+  document.getElementById('loggedInPanel').classList.remove('active');
+  // Clear sessionStorage auth keys
+  ['userUID','userName','userEmail','userPhoto'].forEach(k => sessionStorage.removeItem(k));
+}
+
+// ── UI: show logged-in profile ────────────────────────────────────────────
+function showLoggedIn(user) {
+  document.getElementById('signinPanel').style.display = 'none';
+  document.getElementById('loggedInPanel').classList.add('active');
+
+  // Avatar
+  const ava = document.getElementById('userAva');
+  if (user.photoURL) {
+    ava.innerHTML = `<img src="${user.photoURL}" alt="${user.displayName || ''}"/>`;
+  } else {
+    ava.textContent = (user.displayName || user.email || '?').charAt(0).toUpperCase();
+  }
+  document.getElementById('uName').textContent  = user.displayName || 'Người dùng';
+  document.getElementById('uEmail').textContent = user.email || '—';
+
+  // Persist in sessionStorage for other pages
+  sessionStorage.setItem('userUID',   user.uid);
+  sessionStorage.setItem('userName',  user.displayName || '');
+  sessionStorage.setItem('userEmail', user.email || '');
+  sessionStorage.setItem('userPhoto', user.photoURL || '');
+}
+
+// ── Actions (exposed to onclick in HTML) ──────────────────────────────────
+window.doGoogleSignIn = async function () {
+  hideMsg();
+  setBtnLoading(true);
+  try {
+    await signInWithPopup(auth, provider);
+    // onAuthStateChanged handles showLoggedIn + Firestore writes
+  } catch (e) {
+    showMsg(mapError(e.code), 'error');
+    setBtnLoading(false);
+  }
+};
+
+window.doSignOut = async function () {
+  try {
+    await signOut(auth);
+    hideMsg();
+  } catch (e) {
+    showMsg('Đăng xuất thất bại. Hãy thử lại.', 'error');
+  }
+};
+
+window.goPlay  = () => { window.location.href = 'topics.html'; };
+window.goMap   = () => { window.location.href = 'map.html'; };
+window.goGuest = () => {
+  sessionStorage.setItem('userUID',  'guest');
+  sessionStorage.setItem('userName', 'Khách');
+  window.location.href = 'topics.html';
+};
+</script>
+
+<script type="module" src="js/user-widget.js"></script>
+</body>
+</html>

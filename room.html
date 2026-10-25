@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Study Escape — Escape Room</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body{ overflow-x:hidden; background:#0d0816; }
+
+    /* ══ HUD ═══════════════════════════════════ */
+    .hud{
+      position:fixed; top:64px; left:0; right:0; z-index:90;
+      background:rgba(10,6,20,.96);
+      border-bottom:1px solid rgba(99,102,241,.22);
+      padding:.55rem 1.5rem;
+      backdrop-filter:blur(12px);
+    }
+    .hud-inner{
+      max-width:1200px; margin:0 auto;
+      display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap;
+    }
+    .hud-item{ display:flex; align-items:center; gap:7px; }
+    .hud-lbl{ font-size:.66rem; color:var(--gray); text-transform:uppercase; letter-spacing:.07em; }
+    .hud-val{ font-size:1rem; font-weight:800; }
+    .hud-timer .hud-val{ color:var(--warning); font-variant-numeric:tabular-nums; }
+    .hud-timer .hud-val.urgent{ color:var(--danger); animation:blink .55s step-end infinite; }
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+    .hud-sep{ width:1px; height:26px; background:rgba(99,102,241,.2); }
+    .hud-stars{ display:flex; gap:3px; }
+    .hud-star{ font-size:.95rem; transition:all .35s; }
+    .hud-star.lost{ filter:grayscale(1) brightness(.3); transform:scale(.7); }
+
+    /* ══ LAYOUT ════════════════════════════════ */
+    .game-wrap{
+      max-width:1200px; margin:0 auto;
+      padding:calc(64px + 48px + 1.1rem) 1.25rem 2rem;
+      display:grid; grid-template-columns:1fr 360px; gap:1.1rem; min-height:100vh;
+    }
+
+    /* ══ ROOM PANEL ════════════════════════════ */
+    .room-panel{
+      background:var(--navy2);
+      border:1px solid rgba(99,102,241,.15);
+      border-radius:18px; overflow:hidden;
+      display:flex; flex-direction:column;
+      box-shadow:0 0 40px rgba(99,102,241,.07);
+    }
+    .room-header{
+      padding:.7rem 1.1rem;
+      border-bottom:1px solid rgba(99,102,241,.1);
+      display:flex; align-items:center; justify-content:space-between;
+      background:rgba(15,10,30,.6);
+    }
+    .room-title{ font-size:.88rem; font-weight:700; }
+
+    /* ══ SVG ROOM ══════════════════════════════ */
+    .room-svg-wrap{
+      position:relative; flex:1; overflow:hidden;
+      background:#3a1a0a;
+      image-rendering:pixelated;
+    }
+    .room-svg{
+      width:100%; display:block;
+      aspect-ratio: 640 / 480;
+      max-height:100%;
+      image-rendering:pixelated;
+    }
+
+    /* Pixel cursor on interactive elements */
+    .room-svg [data-lock]{ cursor:pointer; }
+    .room-svg [data-clue]{ cursor:pointer; }
+
+    /* ══ CLUE SPOTS ════════════════════════════ */
+    .clue-hit{
+      position:absolute; cursor:pointer; z-index:18;
+      width:20px; height:20px;
+      background:rgba(245,158,11,.18);
+      border:2px solid #f59e0b;
+      display:flex; align-items:center; justify-content:center;
+      font-size:.7rem;
+      animation:clue-pulse 1.6s ease-in-out infinite;
+      transition:all .15s;
+      image-rendering:pixelated;
+    }
+    .clue-hit:hover{ transform:scale(1.15); }
+    .clue-hit.used{
+      background:rgba(148,163,184,.06); border-color:rgba(148,163,184,.2);
+      box-shadow:none; animation:none; opacity:.45; cursor:default;
+    }
+    @keyframes clue-pulse{
+      0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.5)}
+      50%{box-shadow:0 0 0 4px rgba(245,158,11,.0)}
+    }
+
+    /* ══ BOTTOM STRIP ══════════════════════════ */
+    .room-strip{
+      padding:.6rem 1.1rem;
+      border-top:1px solid rgba(99,102,241,.1);
+      background:rgba(10,6,20,.5);
+      display:flex; align-items:center; gap:.6rem; flex-wrap:wrap;
+    }
+    .lock-pip-row{ display:flex; gap:.35rem; }
+    .lock-pip{
+      width:26px; height:26px; border-radius:7px;
+      background:var(--navy3); border:1.5px solid rgba(99,102,241,.15);
+      display:flex; align-items:center; justify-content:center;
+      font-size:.72rem; font-weight:800; color:var(--gray);
+      transition:all .3s;
+    }
+    .lock-pip.solved{ background:rgba(34,197,94,.15); border-color:rgba(34,197,94,.5); color:var(--success); }
+    .lock-pip.active{ border-color:var(--indigo); color:var(--indigo2); }
+    .strip-note{ font-size:.72rem; color:var(--gray); line-height:1.5; }
+
+    /* ══ RIGHT PANEL ═══════════════════════════ */
+    .right-col{ display:flex; flex-direction:column; gap:.9rem; }
+
+    /* ── Question card ── */
+    .q-card{
+      background:var(--navy2);
+      border:1px solid rgba(99,102,241,.15);
+      border-radius:16px; overflow:hidden; flex:1;
+    }
+    .q-card-head{
+      padding:.7rem 1rem;
+      background:rgba(99,102,241,.07);
+      border-bottom:1px solid rgba(99,102,241,.1);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .q-card-title{ font-size:.8rem; font-weight:700; }
+    .q-card-num  { font-size:.75rem; color:var(--indigo2); font-weight:600; }
+    .q-card-body { padding:.9rem; }
+
+    /* Idle state */
+    .q-idle{ padding:1.75rem .9rem; text-align:center; color:var(--gray); font-size:.85rem; line-height:1.7; }
+    .q-idle-icon{ font-size:2.2rem; margin-bottom:.6rem; }
+
+    /* Question */
+    .q-text{ font-size:.9rem; font-weight:600; line-height:1.65; margin-bottom:.85rem; color:var(--light); }
+    .choices{ display:flex; flex-direction:column; gap:.4rem; margin-bottom:.85rem; }
+    .choice{
+      display:flex; align-items:center; gap:8px;
+      background:var(--navy3); border:1.5px solid transparent;
+      border-radius:9px; padding:.58rem .8rem;
+      cursor:pointer; transition:all .18s; font-size:.84rem;
+    }
+    .choice:hover{ border-color:var(--indigo2); background:rgba(99,102,241,.1); }
+    .choice.sel  { border-color:var(--indigo);   background:rgba(99,102,241,.15); }
+    .choice.ok   { border-color:var(--success);  background:rgba(34,197,94,.09);  pointer-events:none; }
+    .choice.bad  { border-color:var(--danger);   background:rgba(239,68,68,.09);  pointer-events:none; }
+    .choice.dis  { pointer-events:none; }
+    .clbl{
+      width:23px; height:23px; border-radius:6px; flex-shrink:0;
+      background:rgba(99,102,241,.15); color:var(--indigo2);
+      display:flex; align-items:center; justify-content:center;
+      font-size:.73rem; font-weight:700;
+    }
+    .choice.sel  .clbl{ background:var(--indigo); color:#fff; }
+    .choice.ok   .clbl{ background:var(--success); color:#fff; }
+    .choice.bad  .clbl{ background:var(--danger);  color:#fff; }
+    .q-fb{
+      border-radius:9px; padding:.6rem .8rem;
+      font-size:.79rem; line-height:1.6; display:none; margin-bottom:.75rem;
+    }
+    .q-fb.show{ display:block; }
+    .q-fb.ok { background:rgba(34,197,94,.1);  border:1px solid rgba(34,197,94,.25);  color:#4ADE80; }
+    .q-fb.bad{ background:rgba(239,68,68,.1);  border:1px solid rgba(239,68,68,.25);  color:#F87171; }
+    .q-act{ display:flex; gap:.5rem; justify-content:flex-end; }
+
+    /* ── Password card ── */
+    .pwd-card{
+      background:var(--navy2);
+      border:1px solid rgba(99,102,241,.15);
+      border-radius:16px; overflow:hidden;
+    }
+    .pwd-head{
+      padding:.7rem 1rem;
+      background:rgba(99,102,241,.07);
+      border-bottom:1px solid rgba(99,102,241,.1);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .pwd-title{ font-size:.8rem; font-weight:700; }
+    .pwd-st   { font-size:.7rem; color:var(--gray); }
+    .pwd-body { padding:.9rem; }
+
+    /* Code slots */
+    .code-row{ display:flex; justify-content:center; gap:.4rem; margin-bottom:.85rem; }
+    .cslot{
+      width:44px; height:52px; border-radius:9px;
+      background:var(--navy3); border:2px solid rgba(99,102,241,.18);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:2px; transition:all .3s;
+    }
+    .cslot-num{
+      font-size:1.4rem; font-weight:900; color:var(--indigo2);
+      line-height:1; opacity:0; transform:scale(.4);
+      transition:all .38s cubic-bezier(.34,1.56,.64,1);
+    }
+    .cslot.revealed .cslot-num{ opacity:1; transform:scale(1); }
+    .cslot.revealed{ border-color:rgba(34,197,94,.5); background:rgba(34,197,94,.08); }
+    .cslot.entered { border-color:var(--indigo);     background:rgba(99,102,241,.1); }
+    .cslot.bad-slot{ border-color:var(--danger);     background:rgba(239,68,68,.07); animation:shake .4s ease; }
+    .cslot-lbl{ font-size:.53rem; color:var(--gray); font-weight:600; }
+    @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+    /* Keypad */
+    .kp-sect{ margin-top:.4rem; }
+    .kp-lbl{ font-size:.68rem; color:var(--gray); text-align:center; margin-bottom:.45rem; }
+    .kp-inp{ display:flex; justify-content:center; gap:.35rem; margin-bottom:.5rem; }
+    .kp-inp-slot{
+      width:40px; height:44px; border-radius:8px;
+      background:var(--navy3); border:1.5px solid rgba(99,102,241,.18);
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.25rem; font-weight:900; color:var(--indigo2);
+      transition:all .2s;
+    }
+    .kp-inp-slot.active{ border-color:var(--indigo); background:rgba(99,102,241,.1); }
+    .kp-inp-slot.err   { border-color:var(--danger);  background:rgba(239,68,68,.08); }
+    .keypad{
+      display:grid; grid-template-columns:repeat(3,1fr); gap:.35rem;
+      margin-bottom:.35rem;
+    }
+    .key{
+      height:40px; border-radius:8px;
+      background:var(--navy3); border:1.5px solid rgba(99,102,241,.13);
+      color:var(--light); font-size:.95rem; font-weight:700;
+      cursor:pointer; transition:all .15s; font-family:var(--font);
+    }
+    .key:hover{ background:rgba(99,102,241,.2); border-color:var(--indigo2); transform:scale(1.05); }
+    .key:active{ transform:scale(.93); }
+    .key.kdel{ background:rgba(239,68,68,.1); color:var(--danger); border-color:rgba(239,68,68,.18); }
+    .key.kdel:hover{ background:rgba(239,68,68,.2); }
+    .key.kdo {
+      grid-column:span 3; height:38px; font-size:.82rem;
+      background:var(--indigo); color:#fff; border-color:var(--indigo);
+    }
+    .key.kdo:hover{ background:var(--indigo3); }
+    .key.kdo:disabled{ opacity:.4; cursor:not-allowed; transform:none; }
+    .kp-fb{
+      font-size:.74rem; text-align:center; height:1.1rem; margin-top:.3rem;
+    }
+    .kp-fb.err{ color:var(--danger); }
+    .kp-fb.good{ color:var(--success); }
+
+    /* ══ DIGIT REVEAL ══════════════════════════ */
+    .reveal-ov{
+      position:fixed; inset:0; z-index:300;
+      background:rgba(0,0,0,.7); backdrop-filter:blur(10px);
+      display:flex; align-items:center; justify-content:center;
+      opacity:0; pointer-events:none; transition:opacity .3s;
+    }
+    .reveal-ov.show{ opacity:1; pointer-events:all; }
+    .reveal-box{
+      background:var(--navy2); border:2px solid var(--success);
+      border-radius:22px; padding:1.75rem 2.25rem; text-align:center;
+      max-width:300px; width:90%;
+      box-shadow:0 0 70px rgba(34,197,94,.3);
+      transform:scale(.75); transition:transform .38s cubic-bezier(.34,1.56,.64,1);
+    }
+    .reveal-ov.show .reveal-box{ transform:scale(1); }
+    .rv-icon{ font-size:2.5rem; margin-bottom:.4rem; animation:float 2s ease-in-out infinite; }
+    .rv-title{ font-size:.8rem; color:var(--gray); margin-bottom:.2rem; }
+    .rv-num{
+      font-size:4.5rem; font-weight:900; letter-spacing:.1em; line-height:1;
+      background:linear-gradient(135deg,#4ADE80,#22C55E);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      margin:.35rem 0;
+    }
+    .rv-sub{ font-size:.75rem; color:var(--gray); margin-bottom:.25rem; }
+    .rv-note{ font-size:.7rem; color:var(--indigo2); margin-bottom:1rem; }
+
+    /* ══ DOOR ANIMATION ════════════════════════ */
+    .door-ov{
+      position:fixed; inset:0; z-index:400;
+      background:#0d0816;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      opacity:0; pointer-events:none; transition:opacity .5s;
+      perspective:800px;
+    }
+    .door-ov.show{ opacity:1; pointer-events:all; }
+    .door-scene{ position:relative; width:260px; height:240px; }
+    .door-frame{
+      position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+      width:130px; height:210px;
+      border:5px solid #a0682a; border-radius:5px 5px 0 0;
+    }
+    .door-slab{
+      position:absolute; bottom:0; left:50%; width:124px; height:202px;
+      background:linear-gradient(120deg,#d4965c 0%,#a06830 60%,#804820 100%);
+      border-radius:4px 4px 0 0;
+      transform-origin:left center;
+      transform:translateX(0) perspective(600px) rotateY(0deg);
+      transition:transform 1.5s cubic-bezier(.25,.46,.45,.94);
+      box-shadow:inset -10px 0 24px rgba(0,0,0,.4), 4px 0 20px rgba(0,0,0,.5);
+    }
+    /* Door panels detail */
+    .door-slab::before{
+      content:'';
+      position:absolute; inset:8px 8px 8px 8px;
+      border:2px solid rgba(255,255,255,.08);
+      border-radius:3px;
+    }
+    .door-ov.open .door-slab{
+      transform:translateX(0) perspective(600px) rotateY(-118deg);
+    }
+    .door-light{
+      position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+      width:124px; height:202px;
+      background:radial-gradient(ellipse at 50% 90%,rgba(255,248,220,.95) 0%,rgba(255,210,100,.5) 40%,transparent 72%);
+      opacity:0; transition:opacity 1s ease .5s;
+    }
+    .door-ov.open .door-light{ opacity:1; }
+    .dp-wrap{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+    .dp{
+      position:absolute; border-radius:50%; opacity:0;
+    }
+    .door-ov.open .dp{ animation:dp-fly 1s ease-out forwards; }
+    @keyframes dp-fly{ 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-130px) scale(0)} }
+    .door-caption{ text-align:center; margin-top:1.5rem; }
+    .door-caption h2{ font-size:1.65rem; font-weight:900; color:var(--success); }
+    .door-caption p { font-size:.85rem; color:var(--gray); margin:.3rem 0 .75rem; }
+    .d-stars{ display:flex; justify-content:center; gap:.4rem; font-size:1.4rem; }
+    .dstar.lost{ filter:grayscale(1); opacity:.25; transform:scale(.75); }
+
+    /* ══ STAR TOAST ════════════════════════════ */
+    .star-toast{
+      position:fixed; top:74px; right:14px; z-index:500;
+      background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.35);
+      border-radius:10px; padding:.5rem .85rem;
+      font-size:.79rem; font-weight:700; color:var(--danger);
+      display:flex; align-items:center; gap:6px;
+      transform:translateX(130%); transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+    }
+    .star-toast.on{ transform:translateX(0); }
+
+    /* ══ MODALS ════════════════════════════════ */
+    .clue-mb{
+      background:rgba(245,158,11,.06); border:1px solid rgba(245,158,11,.25);
+      border-radius:10px; padding:.85rem; font-size:.86rem; line-height:1.75;
+      margin-bottom:.7rem; color:var(--gray2);
+    }
+    .clue-warn{ font-size:.75rem; color:var(--warning); }
+
+    @media(max-width:900px){
+      .game-wrap{ grid-template-columns:1fr; }
+      .room-svg-wrap{ min-height:250px; }
+    }
+    @media(max-width:560px){ .hud-sep{ display:none; } }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="index.html" class="nav-brand">
+    <img src="logo-nav.svg" alt="Study Escape Logo" class="nav-logo"/>
+    <span class="nav-brand-text">Study Escape</span>
+  </a>
+  <div style="display:flex;align-items:center;gap:.6rem">
+    <span class="badge badge-indigo" id="navRoom">Phòng 1</span>
+    <button class="btn btn-danger btn-sm" onclick="openExit()">✕ Thoát</button>
+  </div>
+</nav>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="hud-inner">
+    <div class="hud-item hud-timer">
+      <span class="hud-lbl">⏱</span>
+      <span class="hud-val" id="timerEl">10:00</span>
+    </div>
+    <div class="hud-sep"></div>
+    <div class="hud-item">
+      <span class="hud-lbl">⭐</span>
+      <div class="hud-stars" id="hudStars">
+        <span class="hud-star">⭐</span><span class="hud-star">⭐</span>
+        <span class="hud-star">⭐</span><span class="hud-star">⭐</span>
+        <span class="hud-star">⭐</span>
+      </div>
+    </div>
+    <div class="hud-sep"></div>
+    <div class="hud-item">
+      <span class="hud-lbl">🔓 Mở</span>
+      <span class="hud-val" id="unlockedEl" style="color:var(--success)">0/5</span>
+    </div>
+    <div class="hud-sep"></div>
+    <div class="hud-item" style="flex:1;min-width:100px">
+      <div class="progress-bar-wrap" style="flex:1">
+        <div class="progress-bar-fill" id="progBar" style="width:0%"></div>
+      </div>
+      <span style="font-size:.7rem;color:var(--gray);margin-left:5px" id="progPct">0%</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAME WRAP ══════════════════════════════════════════════════════════ -->
+<div class="game-wrap">
+
+  <!-- LEFT: ROOM -->
+  <div class="room-panel">
+    <div class="room-header">
+      <span class="room-title" id="roomTitle">🔬 Phòng học</span>
+      <span class="badge badge-warning" id="diffBadge">Trung bình</span>
+    </div>
+
+    <div class="room-svg-wrap" id="roomWrap">
+
+      <!-- ════ PIXEL ART TOP-DOWN ROOM ════ -->
+      <svg class="room-svg" id="roomSvg"
+           viewBox="0 0 640 480"
+           xmlns="http://www.w3.org/2000/svg"
+           shape-rendering="crispEdges"
+           preserveAspectRatio="xMidYMid meet">
+
+        <!-- ══ BACKGROUND WALL (top green zone) ══ -->
+        <rect x="0"   y="0"   width="640" height="160" fill="#4a7c3f"/>
+        <!-- Wall top darker trim -->
+        <rect x="0"   y="0"   width="640" height="8"   fill="#2d5a28"/>
+        <!-- Wood border around walls -->
+        <rect x="0"   y="152" width="640" height="8"   fill="#6b3a1f"/>
+        <rect x="0"   y="0"   width="8"   height="160" fill="#2d5a28"/>
+        <rect x="632" y="0"   width="8"   height="160" fill="#2d5a28"/>
+
+        <!-- Window top-center -->
+        <rect x="270" y="18"  width="100" height="72"  fill="#7ab8c8"/>
+        <rect x="270" y="18"  width="100" height="72"  fill="none" stroke="#8b5e3a" stroke-width="6"/>
+        <rect x="270" y="18"  width="4"   height="72"  fill="#8b5e3a"/>
+        <rect x="366" y="18"  width="4"   height="72"  fill="#8b5e3a"/>
+        <rect x="270" y="52"  width="100" height="4"   fill="#8b5e3a"/>
+        <rect x="316" y="18"  width="4"   height="72"  fill="#8b5e3a"/>
+        <!-- Window light tint panes -->
+        <rect x="278" y="26"  width="34"  height="22"  fill="#a0d0e0" opacity=".4"/>
+        <rect x="322" y="26"  width="34"  height="22"  fill="#a0d0e0" opacity=".4"/>
+        <rect x="278" y="60"  width="34"  height="26"  fill="#a0d0e0" opacity=".25"/>
+        <rect x="322" y="60"  width="34"  height="26"  fill="#a0d0e0" opacity=".25"/>
+
+        <!-- ══ BRICK FLOOR ══ -->
+        <!-- Main floor (rows of bricks) -->
+        <rect x="0"   y="160" width="640" height="320" fill="#b04a2a"/>
+        <!-- Mortar lines horizontal -->
+        <rect x="0"   y="176" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="208" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="240" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="272" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="304" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="336" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="368" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="400" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="432" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <rect x="0"   y="464" width="640" height="4" fill="#8a3518" opacity=".7"/>
+        <!-- Mortar lines vertical — even rows -->
+        <rect x="80"  y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="160" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="240" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="320" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="400" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="480" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="560" y="160" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <!-- Mortar vertical — odd rows (offset) -->
+        <rect x="40"  y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="120" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="200" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="280" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="360" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="440" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="520" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <rect x="600" y="184" width="4" height="20" fill="#8a3518" opacity=".7"/>
+        <!-- Repeat for lower rows -->
+        <rect x="80"  y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="160" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="240" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="320" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="400" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="480" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="560" y="216" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="40"  y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="120" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="200" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="280" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="360" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="440" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <rect x="520" y="248" width="4" height="20" fill="#8a3518" opacity=".5"/>
+        <!-- RUG (blue diamond) -->
+        <polygon points="240,340 340,300 440,340 340,380" fill="#2a4a8a"/>
+        <polygon points="248,340 340,308 432,340 340,372" fill="#3a5a9a"/>
+        <polygon points="262,340 340,320 418,340 340,360" fill="#2a4a8a"/>
+        <!-- Rug border pixel dots -->
+        <rect x="240" y="338" width="4" height="4" fill="#4a6aaa"/>
+        <rect x="436" y="338" width="4" height="4" fill="#4a6aaa"/>
+        <rect x="338" y="298" width="4" height="4" fill="#4a6aaa"/>
+        <rect x="338" y="378" width="4" height="4" fill="#4a6aaa"/>
+
+        <!-- Room border / skirting board -->
+        <rect x="0"   y="156" width="640" height="4"   fill="#6b3a1f"/>
+        <rect x="0"   y="476" width="640" height="4"   fill="#6b3a1f"/>
+        <rect x="0"   y="156" width="4"   height="324" fill="#6b3a1f"/>
+        <rect x="636" y="156" width="4"   height="324" fill="#6b3a1f"/>
+
+        <!-- ══════════════════════════════════════
+             DOOR — top-center wall (tall door)
+             ══════════════════════════════════════ -->
+        <!-- Door frame/surround -->
+        <rect x="180" y="8"   width="80" height="152" fill="#c8843a"/>
+        <rect x="180" y="8"   width="80" height="152" fill="none" stroke="#8b5e3a" stroke-width="6"/>
+        <!-- Door panels top pair -->
+        <rect x="188" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="226" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <!-- Door panel bottom large -->
+        <rect x="188" y="76"  width="64" height="76"  fill="#b07030" opacity=".8"/>
+        <!-- Door handle -->
+        <rect x="216" y="132" width="8"  height="4"   fill="#d4a840"/>
+        <!-- Door keyhole -->
+        <rect x="224" y="126" width="4"  height="4"   fill="#2a1808"/>
+        <rect x="224" y="130" width="4"  height="6"   fill="#2a1808"/>
+
+        <!-- ✦ LOCK ON DOOR ✦ -->
+        <g id="svgLockDoor" style="cursor:pointer">
+          <!-- Lock body pixel -->
+          <rect x="214" y="96"  width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <!-- Shackle pixel U -->
+          <rect x="218" y="88"  width="4"  height="10" fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="226" y="88"  width="4"  height="10" fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="218" y="88"  width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <!-- Keyhole pixel -->
+          <rect x="221" y="100" width="6"  height="4"  fill="#4848a0"/>
+          <rect x="222" y="104" width="4"  height="3"  fill="#4848a0"/>
+          <!-- Glow -->
+          <rect id="lockGlowDoor" x="210" y="84" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <!-- Solved -->
+          <g id="lockSolvedDoor" opacity="0">
+            <rect x="214" y="96"  width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="226" y="88"  width="4"  height="10" fill="none" stroke="#22C55E" stroke-width="3"/>
+            <text x="224" y="108" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+        </g>
+
+        <!-- ══════════════════════════════════════
+             OBJECT 0 — BED (left)
+             ══════════════════════════════════════ -->
+        <!-- Bed frame -->
+        <rect x="16"  y="164" width="120" height="68"  fill="#3a1e0a"/>
+        <rect x="16"  y="164" width="120" height="68"  fill="none" stroke="#6b3a1f" stroke-width="4"/>
+        <!-- Mattress -->
+        <rect x="20"  y="168" width="112" height="60"  fill="#c8b89a"/>
+        <!-- Pillow -->
+        <rect x="24"  y="170" width="36"  height="20"  fill="#e8e0d0"/>
+        <rect x="24"  y="170" width="36"  height="20"  fill="none" stroke="#d0c8b8" stroke-width="2"/>
+        <!-- Blanket red stripes -->
+        <rect x="64"  y="170" width="64"  height="54"  fill="#c03030"/>
+        <rect x="64"  y="182" width="64"  height="4"   fill="#a02020" opacity=".7"/>
+        <rect x="64"  y="196" width="64"  height="4"   fill="#a02020" opacity=".7"/>
+        <rect x="64"  y="210" width="64"  height="4"   fill="#a02020" opacity=".7"/>
+        <!-- Headboard -->
+        <rect x="16"  y="156" width="120" height="12"  fill="#5a2e10"/>
+        <rect x="16"  y="156" width="120" height="12"  fill="none" stroke="#6b3a1f" stroke-width="2"/>
+        <!-- Bedpost pixels -->
+        <rect x="16"  y="152" width="12"  height="16"  fill="#7a3e18"/>
+        <rect x="124" y="152" width="12"  height="16"  fill="#7a3e18"/>
+
+        <!-- ✦ LOCK 0 — Bed ✦ -->
+        <g id="svgLock0" data-lock="0" style="cursor:pointer">
+          <rect x="66" y="157" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="70" y="149" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="78" y="149" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="70" y="149" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="73" y="162" width="4"  height="3"  fill="#4848a0"/>
+          <rect x="74" y="165" width="2"  height="2"  fill="#4848a0"/>
+          <rect id="lockGlow0" x="62" y="145" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved0" opacity="0">
+            <rect x="66" y="157" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="78" y="149" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="76" y="168" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge0" opacity="0">
+            <rect x="83" y="142" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum0" x="90" y="153" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+
+        <!-- ══════════════════════════════════════
+             OBJECT 1 — BOOKSHELF (left-center)
+             ══════════════════════════════════════ -->
+        <!-- Shelf body -->
+        <rect x="16"  y="252" width="112" height="120" fill="#a06030"/>
+        <rect x="16"  y="252" width="112" height="120" fill="none" stroke="#6b3a1f" stroke-width="4"/>
+        <!-- Shelf dividers -->
+        <rect x="16"  y="292" width="112" height="6"   fill="#7a4520"/>
+        <rect x="16"  y="330" width="112" height="6"   fill="#7a4520"/>
+        <!-- Top shelf books -->
+        <rect x="22"  y="258" width="12"  height="30"  fill="#3060c0"/>
+        <rect x="36"  y="260" width="10"  height="28"  fill="#c03030"/>
+        <rect x="48"  y="258" width="12"  height="30"  fill="#40a040"/>
+        <rect x="62"  y="260" width="10"  height="28"  fill="#c07020"/>
+        <rect x="74"  y="258" width="12"  height="30"  fill="#8030c0"/>
+        <rect x="88"  y="260" width="10"  height="28"  fill="#20a0a0"/>
+        <!-- Mid shelf books -->
+        <rect x="22"  y="298" width="12"  height="28"  fill="#c0a030"/>
+        <rect x="36"  y="300" width="10"  height="26"  fill="#3040c0"/>
+        <rect x="48"  y="298" width="8"   height="28"  fill="#c05030"/>
+        <!-- Mid shelf vase pixel art -->
+        <rect x="80"  y="298" width="16"  height="20"  fill="#c8a840"/>
+        <rect x="82"  y="294" width="12"  height="6"   fill="#d4b850"/>
+        <rect x="84"  y="290" width="8"   height="6"   fill="#d4b850"/>
+        <!-- Bottom shelf items -->
+        <rect x="22"  y="338" width="24"  height="36"  fill="#6040a0"/>
+        <rect x="50"  y="340" width="18"  height="34"  fill="#409040"/>
+        <rect x="72"  y="338" width="20"  height="36"  fill="#a04040"/>
+        <rect x="96"  y="340" width="16"  height="32"  fill="#604020"/>
+
+        <!-- ✦ LOCK 1 — Bookshelf ✦ -->
+        <g id="svgLock1" data-lock="1" style="cursor:pointer">
+          <rect x="58" y="253" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="62" y="245" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="70" y="245" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="62" y="245" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="65" y="258" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow1" x="54" y="241" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved1" opacity="0">
+            <rect x="58" y="253" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="70" y="245" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="68" y="264" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge1" opacity="0">
+            <rect x="75" y="238" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum1" x="82" y="249" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+
+        <!-- ══════════════════════════════════════
+             OBJECT 2 — STUDY DESK + CHAIR (center)
+             ══════════════════════════════════════ -->
+        <!-- Chair -->
+        <rect x="288" y="356" width="56"  height="48"  fill="#5a3018"/>
+        <rect x="288" y="356" width="56"  height="48"  fill="none" stroke="#3a1e0a" stroke-width="3"/>
+        <rect x="294" y="362" width="44"  height="36"  fill="#8a5030"/>
+        <!-- Chair legs -->
+        <rect x="288" y="400" width="8"   height="12"  fill="#3a1e0a"/>
+        <rect x="336" y="400" width="8"   height="12"  fill="#3a1e0a"/>
+        <!-- Desk surface -->
+        <rect x="240" y="262" width="148" height="70"  fill="#c8843a"/>
+        <rect x="240" y="262" width="148" height="70"  fill="none" stroke="#8b5e3a" stroke-width="4"/>
+        <!-- Desk top light face -->
+        <rect x="244" y="266" width="140" height="62"  fill="#d49040" opacity=".5"/>
+        <!-- Open book on desk -->
+        <rect x="300" y="270" width="50"  height="36"  fill="#f0e8d0"/>
+        <rect x="300" y="270" width="50"  height="36"  fill="none" stroke="#c0a870" stroke-width="2"/>
+        <rect x="324" y="270" width="2"   height="36"  fill="#c0a870"/>
+        <!-- Book text lines -->
+        <rect x="304" y="278" width="16"  height="2"   fill="#808070" opacity=".7"/>
+        <rect x="304" y="284" width="16"  height="2"   fill="#808070" opacity=".7"/>
+        <rect x="304" y="290" width="12"  height="2"   fill="#808070" opacity=".7"/>
+        <rect x="328" y="278" width="16"  height="2"   fill="#808070" opacity=".7"/>
+        <rect x="328" y="284" width="16"  height="2"   fill="#808070" opacity=".7"/>
+        <!-- Inkwell / pen on desk -->
+        <rect x="356" y="272" width="10"  height="12"  fill="#404060"/>
+        <rect x="358" y="268" width="6"   height="6"   fill="#303050"/>
+        <!-- Lamp on desk -->
+        <rect x="248" y="270" width="8"   height="28"  fill="#4a4a4a"/>
+        <rect x="240" y="294" width="22"  height="4"   fill="#3a3a3a"/>
+        <rect x="244" y="268" width="18"  height="6"   fill="#f0c040"/>
+        <!-- Lamp glow -->
+        <ellipse cx="253" cy="295" rx="14" ry="6" fill="#f0c040" opacity=".15"/>
+        <!-- Desk legs -->
+        <rect x="240" y="328" width="8"   height="16"  fill="#6b3a1f"/>
+        <rect x="380" y="328" width="8"   height="16"  fill="#6b3a1f"/>
+
+        <!-- ✦ LOCK 2 — Desk ✦ -->
+        <g id="svgLock2" data-lock="2" style="cursor:pointer">
+          <rect x="278" y="264" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="282" y="256" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="290" y="256" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="282" y="256" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="285" y="269" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow2" x="274" y="252" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved2" opacity="0">
+            <rect x="278" y="264" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="290" y="256" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="288" y="275" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge2" opacity="0">
+            <rect x="295" y="249" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum2" x="302" y="260" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+
+        <!-- ══════════════════════════════════════
+             OBJECT 3 — CHEST OF DRAWERS (right-center)
+             ══════════════════════════════════════ -->
+        <rect x="440" y="164" width="96"  height="120" fill="#a06030"/>
+        <rect x="440" y="164" width="96"  height="120" fill="none" stroke="#6b3a1f" stroke-width="4"/>
+        <!-- Drawer dividers -->
+        <rect x="440" y="202" width="96"  height="4"   fill="#7a4520"/>
+        <rect x="440" y="244" width="96"  height="4"   fill="#7a4520"/>
+        <!-- Drawer faces -->
+        <rect x="444" y="168" width="88"  height="30"  fill="#b07030" opacity=".7"/>
+        <rect x="444" y="206" width="88"  height="34"  fill="#b07030" opacity=".7"/>
+        <rect x="444" y="248" width="88"  height="32"  fill="#b07030" opacity=".7"/>
+        <!-- Drawer handles -->
+        <rect x="480" y="181" width="16"  height="4"   fill="#d4a840"/>
+        <rect x="480" y="221" width="16"  height="4"   fill="#d4a840"/>
+        <rect x="480" y="262" width="16"  height="4"   fill="#d4a840"/>
+        <!-- Vase / pot on top -->
+        <rect x="456" y="148" width="20"  height="18"  fill="#7a9ac0"/>
+        <rect x="458" y="144" width="16"  height="6"   fill="#8aaad0"/>
+        <rect x="462" y="138" width="8"   height="8"   fill="#6a8ab0"/>
+        <!-- Lamp on top -->
+        <rect x="494" y="142" width="8"   height="24"  fill="#504030"/>
+        <rect x="486" y="138" width="24"  height="6"   fill="#f0c040"/>
+        <ellipse cx="498" cy="165" rx="12" ry="5" fill="#f0c040" opacity=".18"/>
+
+        <!-- ✦ LOCK 3 — Chest of Drawers ✦ -->
+        <g id="svgLock3" data-lock="3" style="cursor:pointer">
+          <rect x="468" y="165" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="472" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="480" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="472" y="157" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="475" y="170" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow3" x="464" y="153" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved3" opacity="0">
+            <rect x="468" y="165" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="480" y="157" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="478" y="176" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge3" opacity="0">
+            <rect x="485" y="150" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum3" x="492" y="161" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+
+        <!-- ══════════════════════════════════════
+             OBJECT 4 — WARDROBE / CABINET (far right)
+             ══════════════════════════════════════ -->
+        <rect x="552" y="164" width="80"  height="140" fill="#a06030"/>
+        <rect x="552" y="164" width="80"  height="140" fill="none" stroke="#6b3a1f" stroke-width="4"/>
+        <!-- Door divider line -->
+        <rect x="591" y="168" width="4"   height="132" fill="#7a4520"/>
+        <!-- Left door panel -->
+        <rect x="556" y="170" width="30"  height="128" fill="#b07030" opacity=".6"/>
+        <!-- Right door panel -->
+        <rect x="596" y="170" width="30"  height="128" fill="#b07030" opacity=".6"/>
+        <!-- Door handles -->
+        <rect x="583" y="228" width="6"   height="8"   fill="#d4a840"/>
+        <rect x="596" y="228" width="6"   height="8"   fill="#d4a840"/>
+        <!-- Top bar -->
+        <rect x="556" y="168" width="64"  height="10"  fill="#8a5020"/>
+        <!-- Feet -->
+        <rect x="556" y="300" width="12"  height="8"   fill="#5a2e10"/>
+        <rect x="620" y="300" width="12"  height="8"   fill="#5a2e10"/>
+
+        <!-- ✦ LOCK 4 — Wardrobe ✦ -->
+        <g id="svgLock4" data-lock="4" style="cursor:pointer">
+          <rect x="581" y="206" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="585" y="198" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="593" y="198" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="585" y="198" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="588" y="211" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow4" x="577" y="194" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved4" opacity="0">
+            <rect x="581" y="206" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="593" y="198" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="591" y="217" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge4" opacity="0">
+            <rect x="598" y="191" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum4" x="605" y="202" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+
+        <!-- ══ MANH MỐI SPOTS ══ -->
+        <!-- Clue 0: note pinned on back wall -->
+        <g id="svgClue0" data-clue="0" style="cursor:pointer">
+          <rect x="440" y="30" width="48" height="40" fill="#ffd060" opacity=".9"/>
+          <rect x="440" y="30" width="48" height="40" fill="none" stroke="#c0a020" stroke-width="2"/>
+          <rect x="444" y="30" width="40" height="4"  fill="#f0c040"/>
+          <rect x="446" y="38" width="28" height="2"  fill="#a08020" opacity=".7"/>
+          <rect x="446" y="44" width="28" height="2"  fill="#a08020" opacity=".7"/>
+          <rect x="446" y="50" width="20" height="2"  fill="#a08020" opacity=".7"/>
+          <!-- Pin -->
+          <rect x="462" y="26" width="4"  height="8"  fill="#e04040"/>
+          <rect x="460" y="24" width="8"  height="4"  fill="#c03030"/>
+          <rect id="clueGlow0" x="436" y="26" width="56" height="48" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <!-- Clue 1: letter on floor near rug -->
+        <g id="svgClue1" data-clue="1" style="cursor:pointer">
+          <rect x="444" y="360" width="40" height="30" fill="#f0e8d0" opacity=".9"/>
+          <rect x="444" y="360" width="40" height="30" fill="none" stroke="#b0a070" stroke-width="2"/>
+          <rect x="448" y="366" width="22" height="2"  fill="#808060" opacity=".7"/>
+          <rect x="448" y="372" width="22" height="2"  fill="#808060" opacity=".7"/>
+          <rect x="448" y="378" width="16" height="2"  fill="#808060" opacity=".7"/>
+          <rect id="clueGlow1" x="440" y="356" width="48" height="38" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+
+        <!-- ══ BLACKBOARD (on wall) — dynamic text ══ -->
+        <rect x="84"  y="14"  width="80"  height="60"  fill="#1a2a1a"/>
+        <rect x="84"  y="14"  width="80"  height="60"  fill="none" stroke="#4a6a3a" stroke-width="4"/>
+        <text id="svgBoard1" x="124" y="38" text-anchor="middle" fill="#c0e0a0" font-size="6" font-family="monospace">P=2(a+b)|S=a×b</text>
+        <text id="svgBoard2" x="124" y="52" text-anchor="middle" fill="#a0c080" font-size="5.5" font-family="monospace">Số nt: 2 ước</text>
+        <!-- Screen (hidden element for JS) -->
+        <text id="svgScreen" x="0" y="0" fill="none"></text>
+        <!-- Chalk tray -->
+        <rect x="84"  y="70"  width="80"  height="4"   fill="#6a8a5a"/>
+
+        <!-- ══ PIXEL OVERLAY SHADOWS for depth ══ -->
+        <!-- Top-left corner darker -->
+        <polygon points="0,160 80,160 0,200" fill="#000" opacity=".06"/>
+        <!-- Bottom-right lighter -->
+        <polygon points="640,480 560,480 640,440" fill="#fff" opacity=".04"/>
+      </svg><!-- /room-svg -->
+
+    </div><!-- /room-svg-wrap -->
+
+    <!-- Strip -->
+    <div class="room-strip">
+      <div class="lock-pip-row" id="lockPips"></div>
+      <div class="strip-note">
+        Bấm vào <strong style="color:var(--indigo2)">ổ khoá 🔒</strong> trên vật thể → trả lời câu hỏi → nhận số bí mật.
+        Nhập đủ 5 số vào ổ khoá cửa để thoát!
+      </div>
+    </div>
+  </div><!-- /room-panel -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-col">
+
+    <!-- Question card -->
+    <div class="q-card" id="qCard">
+      <div class="q-card-head">
+        <span class="q-card-title" id="qTitle">🔒 Chọn ổ khoá</span>
+        <span class="q-card-num"   id="qNum"></span>
+      </div>
+      <div class="q-card-body" id="qBody">
+        <div class="q-idle">
+          <div class="q-idle-icon">👆</div>
+          Bấm vào một <strong>ổ khoá</strong> trên vật thể trong phòng để xem câu hỏi bên trong.
+          Trả lời đúng → số bí mật hiện ra!
+        </div>
+      </div>
+    </div>
+
+    <!-- Password card -->
+    <div class="pwd-card">
+      <div class="pwd-head">
+        <span class="pwd-title">🚪 Ổ khoá cửa thoát hiểm</span>
+        <span class="pwd-st" id="pwdSt">Cần 5 số</span>
+      </div>
+      <div class="pwd-body">
+        <!-- Revealed slots -->
+        <div class="code-row" id="codeRow">
+          <div class="cslot" id="cslot0"><span class="cslot-num" id="csnum0"></span><span class="cslot-lbl">Ổ 1</span></div>
+          <div class="cslot" id="cslot1"><span class="cslot-num" id="csnum1"></span><span class="cslot-lbl">Ổ 2</span></div>
+          <div class="cslot" id="cslot2"><span class="cslot-num" id="csnum2"></span><span class="cslot-lbl">Ổ 3</span></div>
+          <div class="cslot" id="cslot3"><span class="cslot-num" id="csnum3"></span><span class="cslot-lbl">Ổ 4</span></div>
+          <div class="cslot" id="cslot4"><span class="cslot-num" id="csnum4"></span><span class="cslot-lbl">Ổ 5</span></div>
+        </div>
+
+        <!-- Keypad -->
+        <div class="kp-sect">
+          <div class="kp-lbl">Nhập mật khẩu 5 số:</div>
+          <div class="kp-inp" id="kpInp"></div>
+          <div class="keypad">
+            <button class="key" onclick="kp(1)">1</button>
+            <button class="key" onclick="kp(2)">2</button>
+            <button class="key" onclick="kp(3)">3</button>
+            <button class="key" onclick="kp(4)">4</button>
+            <button class="key" onclick="kp(5)">5</button>
+            <button class="key" onclick="kp(6)">6</button>
+            <button class="key" onclick="kp(7)">7</button>
+            <button class="key" onclick="kp(8)">8</button>
+            <button class="key" onclick="kp(9)">9</button>
+            <button class="key kdel" onclick="kpDel()">⌫</button>
+            <button class="key" onclick="kp(0)">0</button>
+            <button class="key kdel" onclick="kpClr()">C</button>
+            <button class="key kdo" id="kpOk" onclick="submitCode()" disabled>🔓 Mở cửa</button>
+          </div>
+          <div class="kp-fb" id="kpFb"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /right-col -->
+</div><!-- /game-wrap -->
+
+<!-- DIGIT REVEAL -->
+<div class="reveal-ov" id="revealOv">
+  <div class="reveal-box">
+    <div class="rv-icon">🔓</div>
+    <div class="rv-title"  id="rvTitle">Ổ khoá 1 đã mở!</div>
+    <div class="rv-num"    id="rvNum">7</div>
+    <div class="rv-sub"    id="rvSub">Con số thứ 1 trong mật khẩu</div>
+    <div class="rv-note">Số đã được điền vào bảng mật khẩu ✓</div>
+    <button class="btn btn-primary btn-sm" onclick="closeReveal()">✓ Tiếp tục</button>
+  </div>
+</div>
+
+<!-- DOOR OPEN -->
+<div class="door-ov" id="doorOv">
+  <div class="door-scene">
+    <div class="dp-wrap" id="dpWrap"></div>
+    <div class="door-light"></div>
+    <div class="door-frame"></div>
+    <div class="door-slab"></div>
+  </div>
+  <div class="door-caption">
+    <h2>🎉 Thoát thành công!</h2>
+    <p id="doorDesc"></p>
+    <div class="d-stars" id="doorStars"></div>
+  </div>
+</div>
+
+<!-- STAR TOAST -->
+<div class="star-toast" id="starToast">⭐ Mất 1 sao vì dùng manh mối!</div>
+
+<!-- CLUE MODAL -->
+<div class="modal-overlay" id="clueModal">
+  <div class="modal">
+    <div class="modal-title" id="clueTitle">🔍 Manh mối</div>
+    <div class="clue-mb"  id="clueBody"></div>
+    <div class="clue-warn" id="clueWarn">⚠ Xem manh mối này sẽ mất <strong>1 ⭐</strong></div>
+    <div class="modal-actions" style="margin-top:1rem">
+      <button class="btn btn-secondary" onclick="closeClue()">Đóng</button>
+      <button class="btn btn-primary" id="useClueBt" onclick="doUseClue()">💡 Dùng (−1 ⭐)</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXIT MODAL -->
+<div class="modal-overlay" id="exitModal">
+  <div class="modal" style="text-align:center">
+    <div style="font-size:2.5rem;margin-bottom:.7rem">⚠️</div>
+    <div class="modal-title">Thoát khỏi phòng?</div>
+    <div class="modal-body">Tiến độ không được lưu.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeExit()">Tiếp tục chơi</button>
+      <a href="map.html" class="btn btn-danger">Thoát</a>
+    </div>
+  </div>
+</div>
+
+<!-- User widget -->
+<script type="module" src="js/user-widget.js"></script>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════
+const QB = {
+  "Toán học":[
+    {t:"Số nào là số nguyên tố?",c:["1","4","7","9"],a:"C",e:"Số nguyên tố chỉ có 2 ước: 1 và chính nó. Số 7 chỉ chia hết cho 1 và 7."},
+    {t:"Phân số nào bằng 2/3?",c:["3/4","4/6","5/8","6/7"],a:"B",e:"4/6 ÷ 2/2 = 2/3. Chia tử và mẫu cho cùng 1 số."},
+    {t:"Góc nào là góc tù?",c:["45°","90°","120°","180°"],a:"C",e:"Góc tù: 90° < α < 180°. Góc 120° thoả mãn."},
+    {t:"Tính: 3/4 + 1/2 = ?",c:["4/6","1","5/4","7/4"],a:"C",e:"Quy đồng: 3/4 + 2/4 = 5/4."},
+    {t:"HCN dài 8 cm, rộng 5 cm. Diện tích?",c:["26 cm²","40 cm²","13 cm²","80 cm²"],a:"B",e:"S = 8 × 5 = 40 cm²."},
+    {t:"Tìm x: 2x + 6 = 14",c:["x=3","x=4","x=5","x=10"],a:"B",e:"2x = 8 → x = 4."},
+    {t:"125% của 80 là?",c:["50","80","100","105"],a:"C",e:"125/100 × 80 = 100."},
+  ],
+  "Vật lý":[
+    {t:"Đơn vị đo lực trong hệ SI?",c:["kg","N (Newton)","J (Joule)","W (Watt)"],a:"B",e:"Đơn vị lực là Newton (N)."},
+    {t:"Âm thanh truyền nhanh nhất trong?",c:["Chân không","Không khí","Nước","Chất rắn"],a:"D",e:"Chất rắn: phân tử liên kết chặt, truyền âm nhanh nhất."},
+    {t:"Vật có quán tính lớn nhất?",c:["Viên bi","Quyển sách","Cái bàn","Xe tải"],a:"D",e:"Quán tính ∝ khối lượng. Xe tải nặng nhất."},
+    {t:"Vật đi 60 km/2 giờ. Vận tốc?",c:["20 km/h","30 km/h","60 km/h","120 km/h"],a:"B",e:"v = s/t = 60/2 = 30 km/h."},
+    {t:"Trọng lượng vật 5 kg? (g=10)",c:["5 N","10 N","50 N","500 N"],a:"C",e:"P = m×g = 5×10 = 50 N."},
+    {t:"Lực 20 N, gia tốc 4 m/s². Khối lượng?",c:["5 kg","8 kg","16 kg","80 kg"],a:"A",e:"m = F/a = 20/4 = 5 kg."},
+    {t:"Công thức công cơ học?",c:["A=F/s","A=F×s","A=m×v","A=P×t"],a:"B",e:"Công A = F × s (Joule)."},
+  ],
+  "Hóa học":[
+    {t:"Nguyên tử gồm những hạt nào?",c:["p+n","p+n+e","e+p","Chỉ e"],a:"B",e:"Hạt nhân (p+n) + lớp vỏ electron."},
+    {t:"Ký hiệu hóa học của nước?",c:["HO","H₂O","OH₂","H₂O₂"],a:"B",e:"H₂O = 2H + 1O."},
+    {t:"Phân tử nào là đơn chất?",c:["H₂O","CO₂","O₂","NaCl"],a:"C",e:"O₂ chỉ có 1 nguyên tố → đơn chất."},
+    {t:"Khối lượng mol CO₂? (C=12,O=16)",c:["28","32","44","56"],a:"C",e:"M = 12 + 2×16 = 44 g/mol."},
+    {t:"5g muối / 95g nước. Nồng độ %?",c:["5%","10%","15%","20%"],a:"A",e:"C% = 5/100 × 100% = 5%."},
+    {t:"Kim loại dẫn điện tốt nhất?",c:["Sắt","Nhôm","Đồng","Bạc"],a:"D",e:"Bạc dẫn điện tốt nhất."},
+    {t:"Phản ứng nào là hóa học?",c:["Muối tan","Đốt than","Nước đóng băng","Sắt uốn"],a:"B",e:"C + O₂ → CO₂ tạo chất mới."},
+  ],
+  "Lịch sử":[
+    {t:"Nhà nước Văn Lang do ai sáng lập?",c:["An Dương Vương","Hùng Vương","Đinh Bộ Lĩnh","Lý Thái Tổ"],a:"B",e:"Các Vua Hùng sáng lập nhà nước Văn Lang thế kỷ VII TCN."},
+    {t:"Chiến thắng Bạch Đằng 938 do ai?",c:["Lý Thường Kiệt","Ngô Quyền","Trần Hưng Đạo","Lê Lợi"],a:"B",e:"Ngô Quyền đánh bại quân Nam Hán năm 938."},
+    {t:"Kim tự tháp Giza do nền văn minh nào?",c:["Hy Lạp","La Mã","Ai Cập","Lưỡng Hà"],a:"C",e:"Người Ai Cập cổ đại xây lăng mộ Pharaon."},
+    {t:"Nhà Lý dời đô về Thăng Long năm nào?",c:["938","968","1010","1054"],a:"C",e:"Năm 1010, Lý Thái Tổ dời đô từ Hoa Lư."},
+    {t:"179 TCN đến 938 CN là bao nhiêu năm?",c:["857","1000","1117","500"],a:"C",e:"179 + 938 = 1117 năm Bắc thuộc."},
+    {t:"Khởi nghĩa Hai Bà Trưng năm nào?",c:["40 CN","100 CN","179 TCN","248 CN"],a:"A",e:"Năm 40 CN, Trưng Trắc và Trưng Nhị khởi nghĩa."},
+    {t:"Ai phát minh máy in chữ rời?",c:["Gutenberg","Newton","Edison","Archimedes"],a:"A",e:"Johannes Gutenberg (Đức) ~1440."},
+  ],
+  "Tiếng Anh":[
+    {t:"Câu nào đúng ngữ pháp?",c:["She don't like cats.","She doesn't like cats.","She not like.","She didn't likes."],a:"B",e:"He/She/It + doesn't + V nguyên thể."},
+    {t:"'Beautiful' là loại từ gì?",c:["Danh từ","Động từ","Trạng từ","Tính từ"],a:"D",e:"Beautiful là tính từ (adjective)."},
+    {t:"Điền: 'There ___ 3 books.'",c:["is","are","am","be"],a:"B",e:"There are + danh từ số nhiều."},
+    {t:"'Thư viện' trong tiếng Anh?",c:["Bookstore","Laboratory","Library","Gymnasium"],a:"C",e:"Library = thư viện."},
+    {t:"Dịch: 'Tôi đang học bài.'",c:["I learn lesson.","I am studying.","I studied now.","I have study."],a:"B",e:"Hiện tại tiếp diễn: am/is/are + V-ing."},
+    {t:"Trái nghĩa của 'hot'?",c:["Warm","Cool","Cold","Freeze"],a:"C",e:"Cold ↔ Hot."},
+    {t:"So sánh hơn của 'good'?",c:["Gooder","More good","Better","Best"],a:"C",e:"good → better → best (bất quy tắc)."},
+  ],
+};
+
+const CLUES_BANK = {
+  "Toán học":  [{forQ:0,t:"Bảng ghi: <strong>Số 7 — không chia hết cho 2,3,4,5,6; chỉ chia hết cho 1 và 7.</strong>"},{forQ:3,t:"Giấy ghi chú: <strong>Muốn cộng phân số khác mẫu → quy đồng mẫu số trước.</strong> VD: 1/2 = 2/4."}],
+  "Vật lý":    [{forQ:3,t:"Bảng: <strong>v = s ÷ t</strong> (vận tốc = quãng đường ÷ thời gian)."},{forQ:4,t:"Ghi chú: <strong>P = m × g</strong>, g = 10 m/s² trên Trái Đất."}],
+  "Hóa học":   [{forQ:3,t:"Bảng: <strong>M(CO₂) = M(C) + 2×M(O) = 12 + 2×16</strong>."},{forQ:4,t:"Công thức: <strong>C% = m_chất_tan / m_dung_dịch × 100%</strong>."}],
+  "Lịch sử":   [{forQ:4,t:"Dòng thời gian: <strong>179 TCN → Bắc thuộc bắt đầu | 938 CN → Độc lập</strong>. Tính tổng."},{forQ:3,t:"Ghi chú: <strong>Lý Thái Tổ — 1010 — Thăng Long</strong>."}],
+  "Tiếng Anh": [{forQ:2,t:"Ngữ pháp: <strong>There IS + số ÍT</strong> | <strong>There ARE + số NHIỀU</strong>."},{forQ:4,t:"Nhớ: <strong>Đang = am/is/are + V-ing</strong> (hiện tại tiếp diễn)."}],
+};
+
+// ─── CÂU HỎI PHÒNG 2 (Toán, Vật Lý, Tiếng Anh) ──────────────────────────
+const QB_ROOM2 = {
+  "Toán học":[
+    {t:"Phân số 12/18 rút gọn nhất là?",c:["2/3","3/4","4/6","6/9"],a:"A",e:"ƯCLN(12,18)=6. Chia cả tử và mẫu cho 6: 12/18 = 2/3."},
+    {t:"Kết quả của 5/6 − 1/4 là?",c:["4/2","7/12","4/10","1/2"],a:"B",e:"Quy đồng mẫu 12: 10/12 − 3/12 = 7/12."},
+    {t:"Phân số nào lớn hơn 1/2?",c:["3/8","2/6","5/8","2/5"],a:"C",e:"5/8 = 0.625 > 0.5. Các phân số còn lại đều nhỏ hơn 1/2."},
+    {t:"3/4 × 8/9 bằng?",c:["24/36","2/3","3/8","8/12"],a:"B",e:"3×8 / 4×9 = 24/36. Rút gọn: ƯCLN(24,36)=12 → 2/3."},
+    {t:"Mẫu số chung nhỏ nhất của 1/3 và 1/4 là?",c:["7","6","12","16"],a:"C",e:"BSCNN(3,4) = 12. Đây là mẫu số chung nhỏ nhất."},
+    {t:"2 + 1/3 + 1/6 bằng?",c:["3/9","1/2","5/6","2/9"],a:"C",e:"Quy đồng mẫu 6: 2/6 + 1/6 = 3/6 = 1/2. Sai — thực ra 1/3 + 1/6 = 2/6 + 1/6 = 3/6 = 1/2. Đáp án đúng: 1/2. Nhưng chờ: 2 + 1/3 + 1/6 = 2 + 1/2 = 2.5. Câu hỏi chỉ hỏi phần 1/3 + 1/6 = 1/2.",
+      t:"1/3 + 1/6 bằng?",c:["2/9","1/2","5/6","2/18"],a:"B",e:"Quy đồng mẫu 6: 2/6 + 1/6 = 3/6 = 1/2."},
+    {t:"Hỗn số 2 và 3/5 bằng phân số nào?",c:["5/5","10/3","13/5","8/5"],a:"C",e:"2 × 5 + 3 = 13. Vậy 2³/₅ = 13/5."},
+    {t:"Phân số 7/9 thêm bao nhiêu để được 1?",c:["2/9","1/9","3/9","7/2"],a:"A",e:"1 − 7/9 = 9/9 − 7/9 = 2/9."},
+  ],
+  "Vật lý":[
+    {t:"Máy cơ đơn giản nào dưới đây giúp đổi hướng lực?",c:["Đòn bẩy","Mặt phẳng nghiêng","Ròng rọc cố định","Bánh xe"],a:"C",e:"Ròng rọc cố định không thay đổi độ lớn lực nhưng đổi được hướng kéo."},
+    {t:"Đơn vị đo áp suất trong hệ SI là?",c:["N/m","Pa (Pascal)","kg/m²","J/m"],a:"B",e:"Áp suất = Lực / Diện tích, đơn vị là Pascal (Pa) = N/m²."},
+    {t:"Vật nặng 20 N, diện tích tiếp xúc 0,5 m². Áp suất là?",c:["10 Pa","40 Pa","10 N","40 N/m²"],a:"B",e:"p = F/S = 20 / 0.5 = 40 Pa."},
+    {t:"Hiện tượng nào chứng tỏ không khí có trọng lượng?",c:["Gió thổi","Áp suất khí quyển","Bong bóng bay","Âm thanh truyền"],a:"B",e:"Áp suất khí quyển (≈ 101 325 Pa) là do trọng lượng của cột không khí phía trên."},
+    {t:"Bình thông nhau chứa cùng loại chất lỏng. Mực nước sẽ?",c:["Thay đổi theo nhiệt độ","Bằng nhau ở hai nhánh","Cao hơn ở nhánh nhỏ","Thấp hơn ở nhánh rộng"],a:"B",e:"Nguyên lý bình thông nhau: mực chất lỏng cùng loại trong các nhánh thông nhau luôn bằng nhau."},
+    {t:"Công thức tính áp suất chất lỏng theo độ sâu?",c:["p = d/h","p = d × h","p = F/S","p = m × g"],a:"B",e:"p = d × h, trong đó d = trọng lượng riêng (N/m³), h = độ sâu (m)."},
+    {t:"Trọng lượng riêng của nước là bao nhiêu?",c:["1 N/m³","100 N/m³","1000 N/m³","10 000 N/m³"],a:"D",e:"Trọng lượng riêng nước = 10 000 N/m³. (Khối lượng riêng = 1000 kg/m³, nhân g=10.)"},
+  ],
+  "Tiếng Anh":[
+    {t:"Chọn câu đúng ở thì quá khứ đơn:",c:["She goed to school.","She goes to school.","She went to school.","She go to school."],a:"C",e:"'Go' là động từ bất quy tắc: go → went. Thì quá khứ đơn dùng V2."},
+    {t:"'Expensive' nghĩa là?",c:["Rẻ","Đắt","Miễn phí","Tiết kiệm"],a:"B",e:"Expensive = đắt tiền. Cheap = rẻ. Free = miễn phí."},
+    {t:"Điền: 'He ___ TV every evening.'",c:["watch","watches","watching","watched"],a:"B",e:"He/She/It + V thêm -es/-s ở hiện tại đơn: watches."},
+    {t:"'Opposite of 'tall' is?",c:["Big","Short","Small","Heavy"],a:"B",e:"Tall (cao) ↔ Short (thấp). Small ≠ short (nhỏ vs thấp)."},
+    {t:"Câu hỏi đúng cho đáp án 'I am 12 years old' là?",c:["How old you are?","How old are you?","What is your age you?","How many year old?"],a:"B",e:"'How old are you?' là câu hỏi đúng. Cấu trúc: How old + trợ động từ + chủ ngữ?"},
+    {t:"Dịch: 'Tôi đã ăn sáng lúc 7 giờ.'",c:["I eat breakfast at 7.","I am eating breakfast at 7.","I ate breakfast at 7.","I have eat breakfast."],a:"C",e:"Hành động đã xảy ra trong quá khứ → quá khứ đơn: ate (V2 của eat)."},
+    {t:"Dạng số nhiều đúng của 'child' là?",c:["Childs","Childes","Children","Childrens"],a:"C",e:"Child → Children là dạng số nhiều bất quy tắc."},
+  ],
+};
+
+const CLUES_BANK_ROOM2 = {
+  "Toán học":  [{forQ:0,t:"Ghi nhớ: <strong>Để rút gọn phân số → tìm ƯCLN của tử và mẫu, rồi chia cả hai.</strong>"},{forQ:2,t:"Mẹo: <strong>Phân số A/B > 1/2 khi 2A > B.</strong>"}],
+  "Vật lý":    [{forQ:2,t:"Công thức: <strong>p = F ÷ S</strong> (áp suất = lực ÷ diện tích)."},{forQ:5,t:"Ghi nhớ: <strong>p = d × h</strong> — áp suất tỷ lệ thuận với độ sâu."}],
+  "Tiếng Anh": [{forQ:0,t:"Bảng động từ bất quy tắc: <strong>go → went | eat → ate | come → came</strong>"},{forQ:2,t:"Quy tắc: <strong>He/She/It + V + (e)s</strong> ở thì hiện tại đơn."}],
+};
+
+const BOARD_TXT_ROOM2 = {
+  "Toán học":  ["Phân số = tử / mẫu","Rút gọn: chia cho ƯCLN"],
+  "Vật lý":    ["p = F/S (Pa)","p = d × h (N/m³ × m)"],
+  "Tiếng Anh": ["go→went | eat→ate","How old are you?"],
+};
+
+const LOCK_NAMES_ROOM2 = {
+  "Toán học":  ["Tủ tài liệu","Bảng trắng","Máy tính","Kệ sách","Cửa ra vào"],
+  "Vật lý":    ["Bàn thí nghiệm","Tủ dụng cụ","Kính hiển vi","Bình đo","Bảng công thức"],
+  "Tiếng Anh": ["Kệ từ điển","Bảng ngữ pháp","Máy tính bảng","Hộp flashcard","Cửa ra vào"],
+};
+
+const BOARD_TXT = {
+  "Toán học":  ["P=2(a+b) | S=a×b","Số nt: chỉ có 2 ước"],
+  "Vật lý":    ["v = s/t  |  P = m×g","F = m×a (Newton II)"],
+  "Hóa học":   ["C% = (m_ct/m_dd)×100%","Đơn chất: 1 nguyên tố"],
+  "Lịch sử":   ["938 CN: Bạch Đằng","1010: Lý Thái Tổ → Thăng Long"],
+  "Tiếng Anh": ["She doesn't like cats.","There are 3 books."],
+};
+const SCREEN_TXT = {
+  "Toán học":"3/4+1/2=5/4","Vật lý":"P=5×10=50N",
+  "Hóa học":"M(CO₂)=44g/mol","Lịch sử":"40CN:HaiBàTrưng","Tiếng Anh":"good→better→best",
+};
+const LOCK_NAMES = {
+  "Toán học":  ["Giường","Kệ sách","Bàn học","Tủ ngăn kéo","Tủ quần áo"],
+  "Vật lý":    ["Giường","Kệ sách","Bàn học","Tủ ngăn kéo","Tủ quần áo"],
+  "Hóa học":   ["Giường","Kệ sách","Bàn học","Tủ ngăn kéo","Tủ quần áo"],
+  "Lịch sử":   ["Giường","Kệ sách","Bàn học","Tủ ngăn kéo","Tủ quần áo"],
+  "Tiếng Anh": ["Giường","Kệ sách","Bàn học","Tủ ngăn kéo","Tủ quần áo"],
+};
+const ROOM_NAMES_MAP = {
+  "Toán học":  ["Căn phòng số học","Phòng phân số","Mê cung hình học","Đại sảnh phương trình"],
+  "Vật lý":    ["Phòng lực & chuyển động","Xưởng thí nghiệm","Căn phòng âm thanh","Hầm năng lượng","Tháp tổng hợp"],
+  "Hóa học":   ["Phòng nguyên tử","Phòng thí nghiệm","Kho hoá chất","Đại sảnh hoá học"],
+  "Lịch sử":   ["Căn phòng cổ đại","Chiến trường Bạch Đằng","Kinh thành Thăng Long","Sử ký toàn thư"],
+  "Tiếng Anh": ["Phòng từ vựng","Thư viện ngữ pháp","Phòng hội thoại","Đấu trường ngôn ngữ"],
+};
+const ROOM_ICONS_MAP = {
+  "Toán học":["🏛️","🔬","📐","👑"],"Vật lý":["⚡","🔬","🔊","💡","👑"],
+  "Hóa học":["⚗️","🔬","🧪","👑"],"Lịch sử":["🏺","⚔️","🏯","👑"],
+  "Tiếng Anh":["🔤","📖","🗣️","👑"],
+};
+
+// ─── SESSION + chọn data theo phòng ─────────────────────────────────────
+const topic   = sessionStorage.getItem('topic')      || 'Toán học';
+const roomNum = parseInt(sessionStorage.getItem('roomNum') || '1');
+const diff    = sessionStorage.getItem('difficulty') || 'medium';
+
+const isRoom2 = roomNum === 2 && (topic === 'Toán học' || topic === 'Vật lý' || topic === 'Tiếng Anh');
+
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+
+// Chọn bộ câu hỏi đúng theo phòng
+const allQ    = isRoom2 ? (QB_ROOM2[topic] || QB[topic] || QB["Toán học"])
+                        : (QB[topic]       || QB["Toán học"]);
+const QS      = shuffle(allQ).slice(0, 5);
+
+// Chọn clues, board text, lock names đúng theo phòng
+const CLUES   = isRoom2 ? (CLUES_BANK_ROOM2[topic] || CLUES_BANK[topic] || [])
+                        : (CLUES_BANK[topic] || []);
+const _boardSrc = isRoom2 ? BOARD_TXT_ROOM2 : BOARD_TXT;
+const _lockSrc  = isRoom2 ? LOCK_NAMES_ROOM2 : LOCK_NAMES;
+
+const DIGITS  = QS.map(() => Math.floor(Math.random()*9)+1);
+const LNAMES  = _lockSrc[topic] || _lockSrc["Toán học"];
+const rNames  = ROOM_NAMES_MAP[topic]  || ROOM_NAMES_MAP["Toán học"];
+const rIcons  = ROOM_ICONS_MAP[topic]  || ROOM_ICONS_MAP["Toán học"];
+const rIdx    = Math.min(roomNum-1, rNames.length-1);
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+let G = {
+  stars:5, activeLock:-1, solved:new Set(),
+  selAns:null, answered:false,
+  code:[], usedClueQ:new Set(), log:[], timer:null,
+  timeLeft:({easy:900,medium:600,hard:420}[diff]||600),
+};
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+(function init(){
+  // Nav & title
+  document.getElementById('navRoom').textContent   = `${rIcons[rIdx]} Phòng ${roomNum}`;
+  document.getElementById('roomTitle').textContent = `${rIcons[rIdx]} ${rNames[rIdx]} — ${topic}`;
+  document.getElementById('diffBadge').textContent = ({easy:'Dễ',medium:'Trung bình',hard:'Khó'})[diff]||'Trung bình';
+
+  // SVG text — dùng nguồn phù hợp với phòng
+  const b = (_boardSrc[topic] || BOARD_TXT[topic] || BOARD_TXT["Toán học"]);
+  document.getElementById('svgBoard1').textContent = b[0];
+  document.getElementById('svgBoard2').textContent = b[1];
+  document.getElementById('svgScreen').textContent = SCREEN_TXT[topic] || '';
+
+  // Render SVG phòng 2 nếu cần
+  if (isRoom2) renderRoom2SVG(topic);
+
+  // Build lock pips
+  const pipsEl = document.getElementById('lockPips');
+  for(let i=0;i<5;i++){
+    const d = document.createElement('div');
+    d.className='lock-pip'; d.id=`pip${i}`; d.textContent=i+1;
+    pipsEl.appendChild(d);
+  }
+
+  // SVG lock click events (5 padlocks on furniture)
+  for(let i=0;i<5;i++){
+    const g = document.getElementById(`svgLock${i}`);
+    if(g) g.addEventListener('click', ()=>clickLock(i));
+  }
+
+  // Ổ khoá trên cửa — chỉ mở được khi đã có đủ 5 số
+  const doorLock = document.getElementById('svgLockDoor');
+  if(doorLock) doorLock.addEventListener('click', clickDoorLock);
+
+  // SVG clue click events
+  for(let i=0;i<CLUES.length && i<2;i++){
+    const g = document.getElementById(`svgClue${i}`);
+    if(g) g.addEventListener('click', ()=>openClue(i));
+  }
+  // Hide unused clue spots
+  for(let i=CLUES.length;i<2;i++){
+    const g = document.getElementById(`svgClue${i}`);
+    if(g) g.style.display='none';
+  }
+
+  // Keypad input slots
+  renderKpInp();
+
+  // Timer
+  updateTimer();
+  G.timer = setInterval(tick, 1000);
+})();
+
+// ═══════════════════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════════════════
+function tick(){
+  G.timeLeft = Math.max(0, G.timeLeft-1);
+  updateTimer();
+  if(G.timeLeft===0){ clearInterval(G.timer); autoEnd(); }
+}
+function updateTimer(){
+  const m=Math.floor(G.timeLeft/60), s=G.timeLeft%60;
+  const el=document.getElementById('timerEl');
+  el.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  el.classList.toggle('urgent',G.timeLeft<=60);
+}
+
+// ═══════════════════════════════════════════════════════
+// PHÒNG 2 — SVG THEME THEO MÔN HỌC
+// Toán: phòng thí nghiệm tính toán (bảng trắng, máy tính)
+// Vật lý: phòng thí nghiệm (bàn thí nghiệm, kính hiển vi)
+// Tiếng Anh: thư viện ngữ pháp (kệ sách, bảng)
+// ═══════════════════════════════════════════════════════
+function renderRoom2SVG(topic) {
+  const wrap = document.getElementById('roomWrap');
+  const oldSvg = document.getElementById('roomSvg');
+  if (!oldSvg) return;
+
+  const themes = {
+    "Toán học": {
+      wallColor: "#1a3a2a",  // xanh lá tối (bảng trắng chủ đạo)
+      floorColor: "#e8e0d0", // sàn gạch sáng
+      desc: "Phòng Phân Số — Bảng Tính",
+      svgExtra: `
+        <!-- Tường xanh lá -->
+        <rect x="0" y="0" width="640" height="160" fill="#2a4a2a"/>
+        <rect x="0" y="0" width="640" height="8"   fill="#1a3218"/>
+        <rect x="0" y="152" width="640" height="8" fill="#5a3a1f"/>
+        <!-- Sàn gạch sáng -->
+        <rect x="0" y="160" width="640" height="320" fill="#d4c8a8"/>
+        <!-- Floor grout lines -->
+        <rect x="0" y="192" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="224" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="256" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="288" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="320" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="352" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="384" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="416" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <rect x="0" y="448" width="640" height="3" fill="#c0b090" opacity=".6"/>
+        <!-- Vertical grout every 80px -->
+        <rect x="80"  y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="160" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="240" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="320" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="400" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="480" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <rect x="560" y="160" width="2" height="320" fill="#c0b090" opacity=".4"/>
+        <!-- Room border -->
+        <rect x="0"   y="156" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="476" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="156" width="4" height="324" fill="#5a3a1f"/>
+        <rect x="636" y="156" width="4" height="324" fill="#5a3a1f"/>
+        <!-- BIG WHITEBOARD (object 0 — lock) -->
+        <rect x="16"  y="164" width="200" height="120" fill="#f8f8f8"/>
+        <rect x="16"  y="164" width="200" height="120" fill="none" stroke="#4a4a4a" stroke-width="4"/>
+        <rect x="20"  y="168" width="192" height="112" fill="#ffffff"/>
+        <!-- Whiteboard content: fraction examples -->
+        <text x="40"  y="196" fill="#1a1a8a" font-size="12" font-family="monospace" font-weight="bold">1/2 + 1/4 = 3/4</text>
+        <text x="40"  y="218" fill="#8a1a1a" font-size="11" font-family="monospace">3/6 = 1/2 (rút gọn)</text>
+        <text x="40"  y="238" fill="#1a8a1a" font-size="11" font-family="monospace">2/3 × 3/4 = 1/2</text>
+        <text x="40"  y="258" fill="#1a1a1a" font-size="10" font-family="monospace">ƯCLN(12,8) = 4</text>
+        <!-- Board tray -->
+        <rect x="16"  y="282" width="200" height="8" fill="#8a8a8a"/>
+        <!-- Marker on tray -->
+        <rect x="90"  y="282" width="28" height="6" fill="#e03030"/>
+        <!-- Lock 0 on whiteboard -->
+        <g id="svgLock0" data-lock="0" style="cursor:pointer">
+          <rect x="180" y="166" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="184" y="158" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="192" y="158" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="184" y="158" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="187" y="171" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow0" x="176" y="154" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved0" opacity="0">
+            <rect x="180" y="166" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="192" y="158" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="190" y="177" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge0" opacity="0">
+            <rect x="197" y="151" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum0" x="204" y="162" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- COMPUTER DESK (object 1 — lock) -->
+        <rect x="250" y="200" width="140" height="60" fill="#c8843a"/>
+        <rect x="250" y="200" width="140" height="60" fill="none" stroke="#8b5e3a" stroke-width="4"/>
+        <!-- Monitor -->
+        <rect x="270" y="162" width="80" height="42" fill="#1a1a2a"/>
+        <rect x="273" y="165" width="74" height="36" fill="#2030a8" opacity=".8"/>
+        <text x="310" y="180" text-anchor="middle" fill="#ffffff" font-size="7" font-family="monospace">3/4+1/2</text>
+        <text x="310" y="191" text-anchor="middle" fill="#80ff80" font-size="8" font-family="monospace">= 5/4</text>
+        <!-- Monitor stand -->
+        <rect x="304" y="202" width="12" height="8" fill="#2a2a3a"/>
+        <rect x="298" y="208" width="24" height="4" fill="#2a2a3a"/>
+        <!-- Keyboard on desk -->
+        <rect x="258" y="210" width="80" height="20" fill="#d0d0d0"/>
+        <rect x="258" y="210" width="80" height="20" fill="none" stroke="#aaaaaa" stroke-width="2"/>
+        <!-- Mouse -->
+        <ellipse cx="358" cy="218" rx="10" ry="7" fill="#d0d0d0"/>
+        <!-- Lock 1 on computer desk -->
+        <g id="svgLock1" data-lock="1" style="cursor:pointer">
+          <rect x="258" y="201" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="262" y="193" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="270" y="193" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="262" y="193" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="265" y="206" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow1" x="254" y="189" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved1" opacity="0">
+            <rect x="258" y="201" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="270" y="193" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="268" y="212" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge1" opacity="0">
+            <rect x="275" y="186" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum1" x="282" y="197" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- BOOKSHELF (object 2 — lock) -->
+        <rect x="440" y="164" width="100" height="140" fill="#a06030"/>
+        <rect x="440" y="164" width="100" height="140" fill="none" stroke="#6b3a1f" stroke-width="4"/>
+        <rect x="440" y="200" width="100" height="4" fill="#7a4520"/>
+        <rect x="440" y="240" width="100" height="4" fill="#7a4520"/>
+        <rect x="440" y="280" width="100" height="4" fill="#7a4520"/>
+        <!-- Books with fraction labels -->
+        <rect x="446" y="170" width="14" height="26" fill="#e03030"/>
+        <text x="453" y="180" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">1/2</text>
+        <rect x="462" y="172" width="12" height="24" fill="#3060c0"/>
+        <text x="468" y="182" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">3/4</text>
+        <rect x="476" y="170" width="14" height="26" fill="#309030"/>
+        <text x="483" y="180" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">2/3</text>
+        <rect x="492" y="172" width="14" height="24" fill="#9030a0"/>
+        <rect x="508" y="170" width="12" height="26" fill="#c07020"/>
+        <rect x="522" y="172" width="12" height="24" fill="#208080"/>
+        <!-- Mid shelf books -->
+        <rect x="446" y="208" width="14" height="28" fill="#c03030"/>
+        <rect x="462" y="210" width="12" height="26" fill="#4070d0"/>
+        <rect x="476" y="208" width="16" height="28" fill="#208030"/>
+        <!-- Lock 2 on bookshelf -->
+        <g id="svgLock2" data-lock="2" style="cursor:pointer">
+          <rect x="484" y="165" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="488" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="496" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="488" y="157" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="491" y="170" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow2" x="480" y="153" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved2" opacity="0">
+            <rect x="484" y="165" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="496" y="157" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="494" y="176" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge2" opacity="0">
+            <rect x="501" y="150" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum2" x="508" y="161" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- FILING CABINET (object 3 — lock) -->
+        <rect x="560" y="164" width="72" height="120" fill="#6060a0"/>
+        <rect x="560" y="164" width="72" height="120" fill="none" stroke="#404080" stroke-width="4"/>
+        <rect x="560" y="200" width="72" height="4" fill="#4040a0"/>
+        <rect x="560" y="244" width="72" height="4" fill="#4040a0"/>
+        <rect x="564" y="168" width="64" height="28" fill="#7070b0" opacity=".7"/>
+        <rect x="564" y="208" width="64" height="32" fill="#7070b0" opacity=".7"/>
+        <rect x="564" y="248" width="64" height="32" fill="#7070b0" opacity=".7"/>
+        <rect x="590" y="180" width="16" height="4" fill="#d0d0f0"/>
+        <rect x="590" y="222" width="16" height="4" fill="#d0d0f0"/>
+        <rect x="590" y="262" width="16" height="4" fill="#d0d0f0"/>
+        <!-- Lock 3 on filing cabinet -->
+        <g id="svgLock3" data-lock="3" style="cursor:pointer">
+          <rect x="570" y="165" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="574" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="582" y="157" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="574" y="157" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="577" y="170" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow3" x="566" y="153" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved3" opacity="0">
+            <rect x="570" y="165" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="582" y="157" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="580" y="176" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge3" opacity="0">
+            <rect x="587" y="150" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum3" x="594" y="161" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- CALCULATOR TABLE (object 4 — lock) -->
+        <rect x="16"  y="320" width="120" height="60" fill="#a06030"/>
+        <rect x="16"  y="320" width="120" height="60" fill="none" stroke="#8b5e3a" stroke-width="4"/>
+        <!-- Calculator -->
+        <rect x="30"  y="300" width="50" height="64" fill="#2a2a3a"/>
+        <rect x="33"  y="303" width="44" height="20" fill="#40c040"/>
+        <text x="55"  y="317" text-anchor="middle" fill="#000" font-size="8" font-family="monospace">5/6</text>
+        <!-- Calc buttons -->
+        <rect x="33"  y="326" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="44"  y="326" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="55"  y="326" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="66"  y="326" width="8" height="8" fill="#e04040"/>
+        <rect x="33"  y="337" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="44"  y="337" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="55"  y="337" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="66"  y="337" width="8" height="8" fill="#4040e0"/>
+        <rect x="33"  y="348" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="44"  y="348" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="55"  y="348" width="8" height="8" fill="#4a4a5a"/>
+        <rect x="66"  y="348" width="8" height="8" fill="#40e040"/>
+        <!-- Lock 4 on calculator table -->
+        <g id="svgLock4" data-lock="4" style="cursor:pointer">
+          <rect x="94"  y="321" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="98"  y="313" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="106" y="313" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="98"  y="313" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="101" y="326" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow4" x="90" y="309" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved4" opacity="0">
+            <rect x="94"  y="321" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="106" y="313" width="4"  height="7"  fill="none" stroke="#22C55E" stroke-width="2"/>
+            <text x="104" y="332" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge4" opacity="0">
+            <rect x="111" y="306" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum4" x="118" y="317" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- DOOR -->
+        <rect x="260" y="8"   width="80" height="152" fill="#c8843a"/>
+        <rect x="260" y="8"   width="80" height="152" fill="none" stroke="#8b5e3a" stroke-width="6"/>
+        <rect x="268" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="306" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="268" y="76"  width="64" height="76"  fill="#b07030" opacity=".8"/>
+        <rect x="296" y="132" width="8"  height="4"   fill="#d4a840"/>
+        <rect x="304" y="126" width="4"  height="4"   fill="#2a1808"/>
+        <rect x="304" y="130" width="4"  height="6"   fill="#2a1808"/>
+        <!-- Door lock -->
+        <g id="svgLockDoor" style="cursor:pointer">
+          <rect x="294" y="96"  width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="298" y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="306" y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="298" y="88"  width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="301" y="100" width="6"  height="4"  fill="#4848a0"/>
+          <rect x="302" y="104" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlowDoor" x="290" y="84" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolvedDoor" opacity="0">
+            <rect x="294" y="96"  width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <rect x="306" y="88"  width="4"  height="10" fill="none" stroke="#22C55E" stroke-width="3"/>
+            <text x="304" y="108" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+        </g>
+        <!-- Clue note -->
+        <g id="svgClue0" data-clue="0" style="cursor:pointer">
+          <rect x="360" y="20" width="48" height="40" fill="#ffd060" opacity=".9"/>
+          <rect x="360" y="20" width="48" height="40" fill="none" stroke="#c0a020" stroke-width="2"/>
+          <rect x="362" y="20" width="40" height="4" fill="#f0c040"/>
+          <rect x="364" y="28" width="28" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="364" y="34" width="28" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="364" y="40" width="20" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="376" y="16" width="4" height="8" fill="#e04040"/>
+          <rect x="374" y="14" width="8" height="4" fill="#c03030"/>
+          <rect id="clueGlow0" x="356" y="16" width="56" height="48" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <g id="svgClue1" data-clue="1" style="cursor:pointer">
+          <rect x="160" y="350" width="40" height="30" fill="#f0e8d0" opacity=".9"/>
+          <rect x="160" y="350" width="40" height="30" fill="none" stroke="#b0a070" stroke-width="2"/>
+          <rect x="164" y="356" width="22" height="2" fill="#808060" opacity=".7"/>
+          <rect x="164" y="362" width="22" height="2" fill="#808060" opacity=".7"/>
+          <rect x="164" y="368" width="16" height="2" fill="#808060" opacity=".7"/>
+          <rect id="clueGlow1" x="156" y="346" width="48" height="38" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <!-- Blackboard (small, on wall) -->
+        <rect x="352" y="14" width="80" height="60" fill="#1a2a1a"/>
+        <rect x="352" y="14" width="80" height="60" fill="none" stroke="#4a6a3a" stroke-width="4"/>
+        <text id="svgBoard1" x="392" y="38" text-anchor="middle" fill="#c0e0a0" font-size="6" font-family="monospace">Phân số = tử/mẫu</text>
+        <text id="svgBoard2" x="392" y="52" text-anchor="middle" fill="#a0c080" font-size="5.5" font-family="monospace">Rút gọn: chia ƯCLN</text>
+        <text id="svgScreen" x="0" y="0" fill="none"></text>
+        <!-- Window -->
+        <rect x="450" y="18" width="100" height="72" fill="#7ab8c8" opacity=".18"/>
+        <rect x="450" y="18" width="100" height="72" fill="none" stroke="#e0e8f0" stroke-width="3"/>
+        <line x1="450" y1="54" x2="550" y2="54" stroke="#b0c0d0" stroke-width="1.8" opacity=".7"/>
+        <line x1="500" y1="18" x2="500" y2="90" stroke="#b0c0d0" stroke-width="1.8" opacity=".5"/>
+      `
+    },
+    "Vật lý": {
+      desc: "Xưởng Thí Nghiệm",
+      svgExtra: `
+        <!-- Tường xám xanh phòng lab -->
+        <rect x="0" y="0" width="640" height="160" fill="#2a3a4a"/>
+        <rect x="0" y="0" width="640" height="8"   fill="#1a2a3a"/>
+        <rect x="0" y="152" width="640" height="8" fill="#5a3a1f"/>
+        <!-- Sàn gạch trắng xám -->
+        <rect x="0" y="160" width="640" height="320" fill="#c8c8c8"/>
+        <rect x="0" y="192" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="224" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="256" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="288" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="320" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="352" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="384" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="0" y="416" width="640" height="3" fill="#aaaaaa" opacity=".6"/>
+        <rect x="80"  y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="160" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="240" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="320" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="400" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="480" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="560" y="160" width="2" height="320" fill="#aaaaaa" opacity=".4"/>
+        <rect x="0"   y="156" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="476" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="156" width="4" height="324" fill="#5a3a1f"/>
+        <rect x="636" y="156" width="4" height="324" fill="#5a3a1f"/>
+        <!-- LAB BENCH (object 0 — lock) -->
+        <rect x="16"  y="220" width="200" height="80" fill="#d0c8a0"/>
+        <rect x="16"  y="220" width="200" height="80" fill="none" stroke="#8b7a40" stroke-width="4"/>
+        <rect x="16"  y="296" width="200" height="8"  fill="#8b7a40"/>
+        <!-- Beakers on bench -->
+        <rect x="28"  y="196" width="20" height="28" fill="#a0c8e0" opacity=".8"/>
+        <rect x="28"  y="192" width="20" height="6"  fill="#80b0d0" opacity=".9"/>
+        <rect x="26"  y="218" width="24" height="4"  fill="#6090b8"/>
+        <!-- Liquid in beaker -->
+        <rect x="30"  y="208" width="16" height="14" fill="#e04040" opacity=".5"/>
+        <rect x="56"  y="200" width="18" height="24" fill="#a0c8e0" opacity=".8"/>
+        <rect x="56"  y="196" width="18" height="6"  fill="#80b0d0" opacity=".9"/>
+        <rect x="54"  y="222" width="22" height="4"  fill="#6090b8"/>
+        <rect x="58"  y="212" width="14" height="10" fill="#40a040" opacity=".5"/>
+        <!-- Scale/balance on bench -->
+        <rect x="90"  y="210" width="4"  height="28" fill="#4a4a4a"/>
+        <rect x="82"  y="208" width="20" height="4"  fill="#4a4a4a"/>
+        <rect x="78"  y="206" width="14" height="4"  fill="#8a8a8a"/>
+        <rect x="94"  y="206" width="14" height="4"  fill="#8a8a8a"/>
+        <!-- Weights on scale -->
+        <rect x="80"  y="200" width="10" height="8"  fill="#a0a0a0"/>
+        <rect x="96"  y="202" width="10" height="6"  fill="#a0a0a0"/>
+        <!-- Formula board -->
+        <rect x="130" y="168" width="80" height="50" fill="#1a2a1a"/>
+        <rect x="130" y="168" width="80" height="50" fill="none" stroke="#4a6a3a" stroke-width="4"/>
+        <text id="svgBoard1" x="170" y="188" text-anchor="middle" fill="#c0e0a0" font-size="6" font-family="monospace">p = F / S (Pa)</text>
+        <text id="svgBoard2" x="170" y="202" text-anchor="middle" fill="#a0c080" font-size="5.5" font-family="monospace">p = d × h</text>
+        <!-- Lock 0 on lab bench -->
+        <g id="svgLock0" data-lock="0" style="cursor:pointer">
+          <rect x="180" y="221" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="184" y="213" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="192" y="213" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="184" y="213" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="187" y="226" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow0" x="176" y="209" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved0" opacity="0">
+            <rect x="180" y="221" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="190" y="232" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge0" opacity="0">
+            <rect x="197" y="206" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum0" x="204" y="217" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- INSTRUMENT CABINET (object 1 — lock) -->
+        <rect x="440" y="164" width="100" height="130" fill="#5a5a7a"/>
+        <rect x="440" y="164" width="100" height="130" fill="none" stroke="#3a3a5a" stroke-width="4"/>
+        <rect x="489" y="168" width="4" height="122" fill="#3a3a5a"/>
+        <rect x="444" y="170" width="40" height="120" fill="#6a6a8a" opacity=".6"/>
+        <rect x="496" y="170" width="40" height="120" fill="#6a6a8a" opacity=".6"/>
+        <rect x="461" y="228" width="6" height="8" fill="#d0d0f0"/>
+        <rect x="496" y="228" width="6" height="8" fill="#d0d0f0"/>
+        <!-- Lock 1 on cabinet -->
+        <g id="svgLock1" data-lock="1" style="cursor:pointer">
+          <rect x="458" y="165" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="462" y="157" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="470" y="157" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="462" y="157" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="465" y="170" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow1" x="454" y="153" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved1" opacity="0">
+            <rect x="458" y="165" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="468" y="176" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge1" opacity="0">
+            <rect x="475" y="150" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum1" x="482" y="161" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- MICROSCOPE TABLE (object 2 — lock) -->
+        <rect x="250" y="260" width="140" height="60" fill="#d0c8a0"/>
+        <rect x="250" y="260" width="140" height="60" fill="none" stroke="#8b7a40" stroke-width="4"/>
+        <!-- Microscope -->
+        <rect x="290" y="220" width="12" height="42" fill="#2a2a2a"/>
+        <rect x="282" y="216" width="28" height="8" fill="#3a3a3a"/>
+        <rect x="290" y="208" width="12" height="12" fill="#2a2a2a"/>
+        <ellipse cx="296" cy="208" rx="10" ry="6" fill="#3a3a3a"/>
+        <rect x="282" y="256" width="28" height="8" fill="#3a3a3a"/>
+        <!-- Lock 2 on microscope table -->
+        <g id="svgLock2" data-lock="2" style="cursor:pointer">
+          <rect x="352" y="261" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="356" y="253" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="364" y="253" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="356" y="253" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="359" y="266" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow2" x="348" y="249" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved2" opacity="0">
+            <rect x="352" y="261" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="362" y="272" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge2" opacity="0">
+            <rect x="369" y="246" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum2" x="376" y="257" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- PRESSURE GAUGE PANEL (object 3 — lock) -->
+        <rect x="555" y="310" width="80" height="80" fill="#4a4a6a"/>
+        <rect x="555" y="310" width="80" height="80" fill="none" stroke="#2a2a4a" stroke-width="4"/>
+        <ellipse cx="595" cy="340" rx="22" ry="22" fill="#e0e0e0"/>
+        <ellipse cx="595" cy="340" rx="18" ry="18" fill="#f0f0f0"/>
+        <ellipse cx="595" cy="340" rx="2"  ry="2"  fill="#2a2a2a"/>
+        <line x1="595" y1="340" x2="607" y2="330" stroke="#e04040" stroke-width="2"/>
+        <text x="595" y="375" text-anchor="middle" fill="#c0c0d0" font-size="6" font-family="monospace">Pa</text>
+        <!-- Lock 3 on gauge panel -->
+        <g id="svgLock3" data-lock="3" style="cursor:pointer">
+          <rect x="563" y="311" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="567" y="303" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="575" y="303" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="567" y="303" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="570" y="316" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow3" x="559" y="299" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved3" opacity="0">
+            <rect x="563" y="311" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="573" y="322" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge3" opacity="0">
+            <rect x="580" y="296" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum3" x="587" y="307" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- COMMUNICATING VESSELS (object 4 — lock) -->
+        <rect x="16"  y="360" width="160" height="60" fill="#d0c8a0"/>
+        <rect x="16"  y="360" width="160" height="60" fill="none" stroke="#8b7a40" stroke-width="4"/>
+        <!-- U-tube communicating vessels -->
+        <rect x="36"  y="326" width="14" height="56" fill="none" stroke="#6090c0" stroke-width="4"/>
+        <rect x="80"  y="326" width="14" height="56" fill="none" stroke="#6090c0" stroke-width="4"/>
+        <rect x="38"  y="378" width="54" height="4"  fill="#6090c0"/>
+        <!-- Water level equal -->
+        <rect x="37"  y="344" width="12" height="34" fill="#4080e0" opacity=".5"/>
+        <rect x="81"  y="344" width="12" height="34" fill="#4080e0" opacity=".5"/>
+        <!-- Lock 4 on vessels table -->
+        <g id="svgLock4" data-lock="4" style="cursor:pointer">
+          <rect x="118" y="361" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="122" y="353" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="130" y="353" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="122" y="353" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="125" y="366" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow4" x="114" y="349" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved4" opacity="0">
+            <rect x="118" y="361" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="128" y="372" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge4" opacity="0">
+            <rect x="135" y="346" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum4" x="142" y="357" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- DOOR -->
+        <rect x="260" y="8"   width="80" height="152" fill="#c8843a"/>
+        <rect x="260" y="8"   width="80" height="152" fill="none" stroke="#8b5e3a" stroke-width="6"/>
+        <rect x="268" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="306" y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="268" y="76"  width="64" height="76"  fill="#b07030" opacity=".8"/>
+        <rect x="296" y="132" width="8"  height="4"   fill="#d4a840"/>
+        <g id="svgLockDoor" style="cursor:pointer">
+          <rect x="294" y="96"  width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="298" y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="306" y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="298" y="88"  width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="301" y="100" width="6"  height="4"  fill="#4848a0"/>
+          <rect id="lockGlowDoor" x="290" y="84" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolvedDoor" opacity="0">
+            <rect x="294" y="96"  width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="304" y="108" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+        </g>
+        <!-- Clues -->
+        <g id="svgClue0" data-clue="0" style="cursor:pointer">
+          <rect x="360" y="16" width="48" height="40" fill="#ffd060" opacity=".9"/>
+          <rect x="360" y="16" width="48" height="40" fill="none" stroke="#c0a020" stroke-width="2"/>
+          <rect x="362" y="16" width="40" height="4" fill="#f0c040"/>
+          <rect x="364" y="24" width="28" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="364" y="30" width="28" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="376" y="12" width="4" height="8" fill="#e04040"/>
+          <rect id="clueGlow0" x="356" y="12" width="56" height="48" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <g id="svgClue1" data-clue="1" style="cursor:pointer">
+          <rect x="200" y="320" width="40" height="30" fill="#f0e8d0" opacity=".9"/>
+          <rect x="200" y="320" width="40" height="30" fill="none" stroke="#b0a070" stroke-width="2"/>
+          <rect x="204" y="326" width="22" height="2" fill="#808060" opacity=".7"/>
+          <rect x="204" y="332" width="22" height="2" fill="#808060" opacity=".7"/>
+          <rect id="clueGlow1" x="196" y="316" width="48" height="38" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <text id="svgScreen" x="0" y="0" fill="none"></text>
+      `
+    },
+    "Tiếng Anh": {
+      desc: "Thư Viện Ngữ Pháp",
+      svgExtra: `
+        <!-- Tường xanh dương thư viện -->
+        <rect x="0" y="0" width="640" height="160" fill="#1a2a5a"/>
+        <rect x="0" y="0" width="640" height="8" fill="#0a1a3a"/>
+        <rect x="0" y="152" width="640" height="8" fill="#5a3a1f"/>
+        <!-- Sàn gỗ nâu ấm -->
+        <rect x="0" y="160" width="640" height="320" fill="#c8853a"/>
+        <rect x="0" y="176" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="208" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="240" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="272" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="304" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="336" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="368" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="400" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="0" y="432" width="640" height="3" fill="#a06030" opacity=".5"/>
+        <rect x="80"  y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="160" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="240" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="320" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="400" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="480" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="560" y="160" width="2" height="320" fill="#a06030" opacity=".3"/>
+        <rect x="0"   y="156" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="476" width="640" height="4" fill="#5a3a1f"/>
+        <rect x="0"   y="156" width="4" height="324" fill="#5a3a1f"/>
+        <rect x="636" y="156" width="4" height="324" fill="#5a3a1f"/>
+        <!-- BIG BOOKSHELF (object 0 — lock, left wall) -->
+        <rect x="16"  y="164" width="140" height="180" fill="#6a4018"/>
+        <rect x="16"  y="164" width="140" height="180" fill="none" stroke="#4a2c10" stroke-width="4"/>
+        <rect x="16"  y="200" width="140" height="4" fill="#5a3414"/>
+        <rect x="16"  y="244" width="140" height="4" fill="#5a3414"/>
+        <rect x="16"  y="288" width="140" height="4" fill="#5a3414"/>
+        <!-- Row 1: English books with labels -->
+        <rect x="22"  y="170" width="16" height="26" fill="#e03030"/>
+        <text x="30"  y="180" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">Eng</text>
+        <rect x="40"  y="172" width="14" height="24" fill="#3060c0"/>
+        <text x="47"  y="181" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">Dic</text>
+        <rect x="56"  y="170" width="16" height="26" fill="#309030"/>
+        <rect x="74"  y="172" width="14" height="24" fill="#9030a0"/>
+        <rect x="90"  y="170" width="16" height="26" fill="#e07020"/>
+        <text x="98"  y="180" text-anchor="middle" fill="#fff" font-size="5" font-family="monospace">Gram</text>
+        <rect x="108" y="172" width="14" height="24" fill="#2080a0"/>
+        <rect x="124" y="170" width="18" height="26" fill="#c03060"/>
+        <!-- Row 2 -->
+        <rect x="22"  y="208" width="14" height="32" fill="#6040a0"/>
+        <rect x="38"  y="210" width="12" height="30" fill="#40a080"/>
+        <rect x="52"  y="208" width="16" height="32" fill="#d04040"/>
+        <rect x="70"  y="210" width="14" height="30" fill="#4070d0"/>
+        <rect x="86"  y="208" width="12" height="32" fill="#80c030"/>
+        <rect x="100" y="210" width="16" height="30" fill="#c08040"/>
+        <rect x="118" y="208" width="16" height="32" fill="#4040c0"/>
+        <!-- Row 3 -->
+        <rect x="22"  y="252" width="18" height="32" fill="#a05050"/>
+        <rect x="42"  y="254" width="12" height="30" fill="#50a050"/>
+        <rect x="56"  y="252" width="14" height="32" fill="#5050b0"/>
+        <!-- Lock 0 on bookshelf -->
+        <g id="svgLock0" data-lock="0" style="cursor:pointer">
+          <rect x="98"  y="165" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="102" y="157" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="110" y="157" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="102" y="157" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="105" y="170" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow0" x="94" y="153" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved0" opacity="0">
+            <rect x="98"  y="165" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="108" y="176" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge0" opacity="0">
+            <rect x="115" y="150" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum0" x="122" y="161" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- GRAMMAR BOARD (object 1 — lock) -->
+        <rect x="180" y="20" width="200" height="120" fill="#1a2a1a"/>
+        <rect x="180" y="20" width="200" height="120" fill="none" stroke="#4a6a3a" stroke-width="4"/>
+        <rect x="184" y="24" width="192" height="112" fill="#1e2e1e"/>
+        <text id="svgBoard1" x="280" y="50"  text-anchor="middle" fill="#e0f0a0" font-size="8"   font-family="monospace">go→went|eat→ate</text>
+        <text id="svgBoard2" x="280" y="68"  text-anchor="middle" fill="#c0e080" font-size="7"   font-family="monospace">He/She/It + V+s</text>
+        <text                x="280" y="84"  text-anchor="middle" fill="#a0c060" font-size="7"   font-family="monospace">How old are you?</text>
+        <text                x="280" y="100" text-anchor="middle" fill="#80a040" font-size="6.5" font-family="monospace">tall ↔ short</text>
+        <rect x="180" y="138" width="200" height="6" fill="#6a8a5a"/>
+        <!-- Lock 1 on grammar board -->
+        <g id="svgLock1" data-lock="1" style="cursor:pointer">
+          <rect x="348" y="22" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="352" y="14" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="360" y="14" width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="352" y="14" width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="355" y="27" width="4"  height="3"  fill="#4848a0"/>
+          <rect id="lockGlow1" x="344" y="10" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved1" opacity="0">
+            <rect x="348" y="22" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="358" y="33" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge1" opacity="0">
+            <rect x="365" y="7" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum1" x="372" y="18" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- READING TABLE (object 2 — lock) -->
+        <rect x="240" y="270" width="160" height="60" fill="#8b5820"/>
+        <rect x="240" y="270" width="160" height="60" fill="none" stroke="#6a4010" stroke-width="4"/>
+        <!-- Open book on table -->
+        <rect x="260" y="254" width="100" height="20" fill="#f0e8d0"/>
+        <rect x="260" y="254" width="100" height="20" fill="none" stroke="#c0a870" stroke-width="2"/>
+        <rect x="309" y="254" width="2" height="20" fill="#c0a870"/>
+        <rect x="264" y="258" width="40" height="2" fill="#808070" opacity=".7"/>
+        <rect x="264" y="263" width="40" height="2" fill="#808070" opacity=".7"/>
+        <rect x="264" y="268" width="30" height="2" fill="#808070" opacity=".7"/>
+        <rect x="313" y="258" width="40" height="2" fill="#808070" opacity=".7"/>
+        <rect x="313" y="263" width="40" height="2" fill="#808070" opacity=".7"/>
+        <!-- Chair -->
+        <rect x="290" y="326" width="60" height="50" fill="#5a3018"/>
+        <rect x="290" y="326" width="60" height="50" fill="none" stroke="#3a1e0a" stroke-width="3"/>
+        <rect x="296" y="332" width="48" height="38" fill="#7a4030"/>
+        <!-- Lock 2 on reading table -->
+        <g id="svgLock2" data-lock="2" style="cursor:pointer">
+          <rect x="370" y="271" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="374" y="263" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="382" y="263" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="374" y="263" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="377" y="276" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow2" x="366" y="259" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved2" opacity="0">
+            <rect x="370" y="271" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="380" y="282" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge2" opacity="0">
+            <rect x="387" y="256" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum2" x="394" y="267" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- FLASHCARD BOX (object 3 — lock) -->
+        <rect x="450" y="220" width="80" height="56" fill="#e8d8a0"/>
+        <rect x="450" y="220" width="80" height="56" fill="none" stroke="#b0a060" stroke-width="4"/>
+        <rect x="454" y="224" width="72" height="20" fill="#fff8e0"/>
+        <text x="490" y="236" text-anchor="middle" fill="#4060a0" font-size="7" font-family="monospace">go → went</text>
+        <rect x="454" y="248" width="72" height="20" fill="#fff8e0"/>
+        <text x="490" y="260" text-anchor="middle" fill="#a04040" font-size="7" font-family="monospace">tall ↔ short</text>
+        <!-- Lock 3 on flashcard box -->
+        <g id="svgLock3" data-lock="3" style="cursor:pointer">
+          <rect x="498" y="221" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="502" y="213" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="510" y="213" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="502" y="213" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="505" y="226" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow3" x="494" y="209" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved3" opacity="0">
+            <rect x="498" y="221" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="508" y="232" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge3" opacity="0">
+            <rect x="515" y="206" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum3" x="522" y="217" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- LAPTOP / TABLET DESK (object 4 — lock) -->
+        <rect x="450" y="320" width="160" height="60" fill="#8b5820"/>
+        <rect x="450" y="320" width="160" height="60" fill="none" stroke="#6a4010" stroke-width="4"/>
+        <rect x="470" y="294" width="100" height="30" fill="#1a1a2a"/>
+        <rect x="473" y="297" width="94"  height="24" fill="#2040a0" opacity=".8"/>
+        <text x="520" y="312" text-anchor="middle" fill="#fff" font-size="7" font-family="monospace">Hello!</text>
+        <rect x="514" y="322" width="12"  height="4"  fill="#2a2a3a"/>
+        <rect x="506" y="326" width="28"  height="4"  fill="#2a2a3a"/>
+        <!-- Lock 4 on laptop desk -->
+        <g id="svgLock4" data-lock="4" style="cursor:pointer">
+          <rect x="572" y="321" width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="576" y="313" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="584" y="313" width="4" height="9" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="576" y="313" width="12" height="4" fill="none" stroke="#8080c0" stroke-width="2"/>
+          <rect x="579" y="326" width="4" height="3" fill="#4848a0"/>
+          <rect id="lockGlow4" x="568" y="309" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolved4" opacity="0">
+            <rect x="572" y="321" width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="582" y="332" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+          <g id="lockBadge4" opacity="0">
+            <rect x="589" y="306" width="14" height="14" fill="#22C55E"/>
+            <text id="lockBadgeNum4" x="596" y="317" text-anchor="middle" fill="#fff" font-size="9" font-weight="900" font-family="monospace">?</text>
+          </g>
+        </g>
+        <!-- DOOR -->
+        <rect x="50"  y="8"   width="80" height="152" fill="#c8843a"/>
+        <rect x="50"  y="8"   width="80" height="152" fill="none" stroke="#8b5e3a" stroke-width="6"/>
+        <rect x="58"  y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="96"  y="16"  width="26" height="52"  fill="#b07030" opacity=".8"/>
+        <rect x="58"  y="76"  width="64" height="76"  fill="#b07030" opacity=".8"/>
+        <rect x="86"  y="132" width="8"  height="4"   fill="#d4a840"/>
+        <g id="svgLockDoor" style="cursor:pointer">
+          <rect x="84"  y="96"  width="20" height="14" fill="#1a1838" stroke="#5858a8" stroke-width="2"/>
+          <rect x="88"  y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="96"  y="88"  width="4"  height="9"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="88"  y="88"  width="12" height="4"  fill="none" stroke="#8080c0" stroke-width="3"/>
+          <rect x="91"  y="100" width="6"  height="4"  fill="#4848a0"/>
+          <rect id="lockGlowDoor" x="80" y="84" width="28" height="26" fill="none" stroke="#6366f1" stroke-width="2" opacity="0"/>
+          <g id="lockSolvedDoor" opacity="0">
+            <rect x="84"  y="96"  width="20" height="14" fill="#1a4830" stroke="#22C55E" stroke-width="2"/>
+            <text x="94" y="108" text-anchor="middle" fill="#4ADE80" font-size="8" font-weight="900" font-family="monospace">✓</text>
+          </g>
+        </g>
+        <!-- Clues -->
+        <g id="svgClue0" data-clue="0" style="cursor:pointer">
+          <rect x="420" y="30" width="48" height="40" fill="#ffd060" opacity=".9"/>
+          <rect x="420" y="30" width="48" height="40" fill="none" stroke="#c0a020" stroke-width="2"/>
+          <rect x="422" y="30" width="40" height="4" fill="#f0c040"/>
+          <rect x="424" y="38" width="28" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="424" y="44" width="20" height="2" fill="#a08020" opacity=".7"/>
+          <rect x="436" y="26" width="4" height="8" fill="#e04040"/>
+          <rect id="clueGlow0" x="416" y="26" width="56" height="48" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <g id="svgClue1" data-clue="1" style="cursor:pointer">
+          <rect x="164" y="268" width="40" height="30" fill="#f0e8d0" opacity=".9"/>
+          <rect x="164" y="268" width="40" height="30" fill="none" stroke="#b0a070" stroke-width="2"/>
+          <rect x="168" y="274" width="22" height="2" fill="#808060" opacity=".7"/>
+          <rect x="168" y="280" width="16" height="2" fill="#808060" opacity=".7"/>
+          <rect id="clueGlow1" x="160" y="264" width="48" height="38" fill="none" stroke="#f59e0b" stroke-width="2" opacity=".7"/>
+        </g>
+        <text id="svgScreen" x="0" y="0" fill="none"></text>
+      `
+    }
+  };
+
+  const theme = themes[topic];
+  if (!theme) return; // Môn chưa có phòng 2 → dùng phòng mặc định
+
+  // Thay thế SVG
+  const newSvg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  newSvg.setAttribute("class","room-svg");
+  newSvg.setAttribute("id","roomSvg");
+  newSvg.setAttribute("viewBox","0 0 640 480");
+  newSvg.setAttribute("shape-rendering","crispEdges");
+  newSvg.setAttribute("preserveAspectRatio","xMidYMid meet");
+  newSvg.innerHTML = theme.svgExtra;
+  oldSvg.replaceWith(newSvg);
+
+  // Gán lại click events sau khi thay SVG
+  for(let i=0;i<5;i++){
+    const g = document.getElementById(`svgLock${i}`);
+    if(g) g.addEventListener('click', ()=>clickLock(i));
+  }
+  const doorLock = document.getElementById('svgLockDoor');
+  if(doorLock) doorLock.addEventListener('click', clickDoorLock);
+  for(let i=0;i<CLUES.length && i<2;i++){
+    const g = document.getElementById(`svgClue${i}`);
+    if(g) g.addEventListener('click', ()=>openClue(i));
+  }
+  for(let i=CLUES.length;i<2;i++){
+    const g = document.getElementById(`svgClue${i}`);
+    if(g) g.style.display='none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// DOOR LOCK CLICK — ổ khoá đặc biệt trên cửa
+// ═══════════════════════════════════════════════════════
+function clickDoorLock(){
+  if(G.solved.size < 5){
+    // Chưa đủ số — hiện thông báo
+    const remaining = 5 - G.solved.size;
+    document.getElementById('qTitle').textContent = '🚪 Ổ khoá cửa';
+    document.getElementById('qNum').textContent   = '';
+    document.getElementById('qBody').innerHTML = `
+      <div class="q-idle">
+        <div class="q-idle-icon">🔒</div>
+        Ổ khoá cửa còn bị khoá!<br/>
+        Bạn cần giải thêm <strong style="color:var(--warning)">${remaining} ổ khoá</strong>
+        nữa để mở cửa thoát hiểm.
+      </div>`;
+    // Glow đỏ nhấp nháy trên ổ khoá cửa
+    const gl = document.getElementById('lockGlowDoor');
+    if(gl){ gl.setAttribute('stroke','#ef4444'); gl.setAttribute('opacity','0.7');
+      setTimeout(()=>gl.setAttribute('opacity','0'), 900); }
+  } else {
+    // Đã đủ 5 số — cuộn xuống keypad và highlight
+    document.getElementById('qTitle').textContent = '🚪 Ổ khoá cửa';
+    document.getElementById('qNum').textContent   = '';
+    document.getElementById('qBody').innerHTML = `
+      <div class="q-idle">
+        <div class="q-idle-icon">🔓</div>
+        Bạn đã có đủ 5 con số!<br/>
+        Nhập <strong style="color:var(--success)">mật khẩu 5 số</strong>
+        vào bảng bên dưới để mở cửa thoát hiểm.
+      </div>`;
+    // Glow xanh ổ khoá cửa
+    const gl = document.getElementById('lockGlowDoor');
+    if(gl){ gl.setAttribute('stroke','#22C55E'); gl.setAttribute('opacity','0.8');
+      setTimeout(()=>gl.setAttribute('opacity','0.2'), 1500); }
+    // Scroll keypad vào tầm nhìn
+    document.querySelector('.pwd-card')?.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// LOCK CLICK
+// ═══════════════════════════════════════════════════════
+function clickLock(i){
+  // Dim all glow
+  for(let j=0;j<5;j++){
+    const gl=document.getElementById(`lockGlow${j}`);
+    if(gl) gl.setAttribute('opacity','0');
+  }
+  if(G.solved.has(i)){ showReveal(i,false); return; }
+  G.activeLock = i;
+  // Light up glow
+  const gl=document.getElementById(`lockGlow${i}`);
+  if(gl) gl.setAttribute('opacity','0.8');
+  // Update pip
+  document.querySelectorAll('.lock-pip').forEach((p,j)=>p.classList.toggle('active',j===i));
+  loadQ(i);
+}
+
+// ═══════════════════════════════════════════════════════
+// LOAD QUESTION
+// ═══════════════════════════════════════════════════════
+function loadQ(i){
+  const q = QS[i];
+  document.getElementById('qTitle').textContent = `🔒 Ổ khoá ${i+1} — ${LNAMES[i]}`;
+  document.getElementById('qNum').textContent   = `Câu ${i+1}/5`;
+  G.selAns=null; G.answered=false;
+
+  document.getElementById('qBody').innerHTML = `
+    <div class="q-text">${q.t}</div>
+    <div class="choices" id="chs">
+      ${q.c.map((ch,j)=>`
+        <div class="choice" id="ch${j}" onclick="pickAns(this,'${'ABCD'[j]}')">
+          <span class="clbl">${'ABCD'[j]}</span><span>${ch}</span>
+        </div>`).join('')}
+    </div>
+    <div class="q-fb" id="qFb"><div class="fb-title" id="fbT"></div><div class="fb-body" id="fbB"></div></div>
+    <div class="q-act">
+      <button class="btn btn-primary btn-sm" id="confBtn" onclick="confirmAns()" disabled>Xác nhận</button>
+      <button class="btn btn-primary btn-sm" id="nxtBtn"  onclick="closeQ()"     style="display:none">Đóng</button>
+    </div>`;
+}
+
+function pickAns(el,letter){
+  if(G.answered) return;
+  document.querySelectorAll('.choice').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel'); G.selAns=letter;
+  document.getElementById('confBtn').disabled=false;
+}
+
+function confirmAns(){
+  if(!G.selAns||G.answered) return;
+  G.answered=true;
+  const i=G.activeLock, q=QS[i], ok=(G.selAns===q.a);
+  const letters=['A','B','C','D'];
+  document.querySelectorAll('.choice').forEach((c,j)=>{
+    c.classList.add('dis');
+    if(letters[j]===q.a) c.classList.add('ok');
+    else if(letters[j]===G.selAns) c.classList.add('bad');
+  });
+  const fb=document.getElementById('qFb');
+  fb.className=`q-fb show ${ok?'ok':'bad'}`;
+  document.getElementById('fbT').textContent = ok?'✅ Chính xác!':'❌ Chưa đúng';
+  document.getElementById('fbB').textContent = q.e;
+  G.log.push({text:q.t,explanation:q.e,isCorrect:ok});
+  document.getElementById('confBtn').style.display='none';
+  const nb=document.getElementById('nxtBtn');
+  nb.style.display=''; nb.textContent=ok?'🔓 Xem số bí mật →':'✕ Đóng';
+  if(ok){
+    G.solved.add(i); updateLock(i); updateProg();
+    nb.onclick=()=>{ closeQ(); showReveal(i,true); };
+  } else { nb.onclick=closeQ; }
+}
+
+function closeQ(){
+  G.activeLock=-1;
+  for(let j=0;j<5;j++){
+    const gl=document.getElementById(`lockGlow${j}`);
+    if(gl) gl.setAttribute('opacity','0');
+  }
+  document.querySelectorAll('.lock-pip').forEach(p=>p.classList.remove('active'));
+  document.getElementById('qTitle').textContent='🔒 Chọn ổ khoá';
+  document.getElementById('qNum').textContent='';
+  document.getElementById('qBody').innerHTML=`
+    <div class="q-idle"><div class="q-idle-icon">👆</div>
+    Bấm vào một <strong>ổ khoá</strong> trên vật thể trong phòng.</div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// LOCK UI UPDATE
+// ═══════════════════════════════════════════════════════
+function updateLock(i){
+  // SVG: hide locked, show solved
+  const sl=document.getElementById(`lockSolved${i}`);
+  const bg=document.getElementById(`lockBadge${i}`);
+  const bn=document.getElementById(`lockBadgeNum${i}`);
+  if(sl) sl.setAttribute('opacity','1');
+  if(bg) bg.setAttribute('opacity','1');
+  if(bn) bn.textContent=DIGITS[i];
+
+  // pip
+  const pip=document.getElementById(`pip${i}`);
+  if(pip){ pip.classList.add('solved'); pip.textContent=DIGITS[i]; }
+
+  // Revealed slot in password panel
+  const cs=document.getElementById(`cslot${i}`);
+  const cn=document.getElementById(`csnum${i}`);
+  if(cs){ cs.classList.add('revealed'); }
+  if(cn){ cn.textContent=DIGITS[i]; }
+}
+
+function updateProg(){
+  const n=G.solved.size, pct=Math.round(n/5*100);
+  document.getElementById('progBar').style.width=pct+'%';
+  document.getElementById('progPct').textContent=pct+'%';
+  document.getElementById('unlockedEl').textContent=`${n}/5`;
+  document.getElementById('pwdSt').textContent=n>=5?'Nhập mật khẩu!':'Còn '+(5-n)+' ổ khoá';
+
+  // Khi đủ 5 ổ khoá — ổ khoá cửa sáng lên để nhắc nhở
+  if(n >= 5){
+    const gl = document.getElementById('lockGlowDoor');
+    if(gl){ gl.setAttribute('stroke','#22C55E'); gl.setAttribute('opacity','0.5'); }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// DIGIT REVEAL
+// ═══════════════════════════════════════════════════════
+function showReveal(i,isNew){
+  document.getElementById('rvTitle').textContent = isNew?`🔓 Ổ khoá ${i+1} đã mở!`:`🔓 Ổ khoá ${i+1} — đã mở`;
+  document.getElementById('rvNum').textContent   = DIGITS[i];
+  document.getElementById('rvSub').textContent   = `Con số thứ ${i+1} trong mật khẩu`;
+  document.getElementById('revealOv').classList.add('show');
+}
+function closeReveal(){ document.getElementById('revealOv').classList.remove('show'); }
+
+// ═══════════════════════════════════════════════════════
+// KEYPAD
+// ═══════════════════════════════════════════════════════
+function renderKpInp(){
+  const el=document.getElementById('kpInp'); el.innerHTML='';
+  for(let i=0;i<5;i++){
+    const d=document.createElement('div');
+    d.className='kp-inp-slot'+(i<G.code.length?' active':'');
+    d.textContent=G.code[i]!==undefined?G.code[i]:'';
+    el.appendChild(d);
+  }
+  document.getElementById('kpOk').disabled=G.code.length<5;
+}
+function kp(n){
+  if(G.code.length>=5) return;
+  G.code.push(n); renderKpInp();
+  document.getElementById('kpFb').textContent='';
+  document.getElementById('kpFb').className='kp-fb';
+}
+function kpDel(){ if(G.code.length===0) return; G.code.pop(); renderKpInp(); }
+function kpClr(){ G.code=[]; renderKpInp(); document.getElementById('kpFb').textContent=''; }
+
+function submitCode(){
+  if(G.code.length<5) return;
+  const ok = DIGITS.every((d,i)=>G.code[i]==d);
+  const fb = document.getElementById('kpFb');
+  if(ok){
+    fb.textContent='✅ Đúng! Đang mở cửa...'; fb.className='kp-fb good';
+    // Hiện ổ khoá cửa đã mở
+    const sd = document.getElementById('lockSolvedDoor');
+    if(sd) sd.setAttribute('opacity','1');
+    const gl = document.getElementById('lockGlowDoor');
+    if(gl){ gl.setAttribute('stroke','#22C55E'); gl.setAttribute('opacity','1'); }
+    clearInterval(G.timer);
+    setTimeout(openDoor, 700);
+  } else {
+    fb.textContent='❌ Sai mật khẩu! Thử lại.'; fb.className='kp-fb err';
+    // Shake input slots
+    document.querySelectorAll('.kp-inp-slot').forEach(s=>{
+      s.classList.add('err');
+      s.style.animation='shake .4s ease';
+      setTimeout(()=>{ s.classList.remove('err'); s.style.animation=''; },450);
+    });
+    G.code=[]; setTimeout(renderKpInp, 500);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// DOOR OPEN
+// ═══════════════════════════════════════════════════════
+function openDoor(){
+  const ov=document.getElementById('doorOv');
+  const initTime=({easy:900,medium:600,hard:420}[diff]||600);
+  const timeUsed=initTime-G.timeLeft;
+  const correct=G.log.filter(a=>a.isCorrect).length;
+
+  // Stars
+  const dsEl=document.getElementById('doorStars'); dsEl.innerHTML='';
+  for(let i=0;i<5;i++){
+    const s=document.createElement('span');
+    s.className=`dstar${i>=G.stars?' lost':''}`;
+    s.textContent='⭐'; dsEl.appendChild(s);
+  }
+  document.getElementById('doorDesc').textContent=
+    `${G.solved.size}/5 ổ khoá · ${G.stars} ⭐ · ${Math.floor(timeUsed/60)}:${String(timeUsed%60).padStart(2,'0')}`;
+
+  // Particles
+  const pw=document.getElementById('dpWrap');
+  const cols=['#6366F1','#22C55E','#F59E0B','#EC4899','#06B6D4','#fff','#F87171'];
+  for(let i=0;i<22;i++){
+    const p=document.createElement('div');
+    p.className='dp';
+    p.style.cssText=`left:${15+Math.random()*70}%;bottom:${15+Math.random()*55}%;width:${5+Math.random()*5}px;height:${5+Math.random()*5}px;background:${cols[i%7]};animation-delay:${Math.random()*.8}s;animation-duration:${.7+Math.random()*.7}s`;
+    pw.appendChild(p);
+  }
+
+  ov.classList.add('show');
+  setTimeout(()=>ov.classList.add('open'), 60);
+
+  // Save & redirect
+  sessionStorage.setItem('lastAnswered', JSON.stringify(G.log));
+  sessionStorage.setItem('lastStars',    G.stars);
+
+  // Save to Firebase if logged in
+  const uid = sessionStorage.getItem('userUID');
+  if(uid && uid !== 'guest'){
+    import('./js/auth.js').then(m=>{
+      m.saveProgress(uid, topic, roomNum, {
+        score: correct*200 + G.stars*60,
+        correct, total:5, stars:G.stars, timeUsed
+      }).catch(()=>{});
+    }).catch(()=>{});
+  }
+
+  setTimeout(()=>{
+    window.location.href=`result.html?score=${correct*200+G.stars*60}&correct=${correct}&total=5&time=${timeUsed}&stars=${G.stars}`;
+  }, 3200);
+}
+
+function autoEnd(){
+  sessionStorage.setItem('lastAnswered', JSON.stringify(G.log));
+  const correct=G.log.filter(a=>a.isCorrect).length;
+  const initTime=({easy:900,medium:600,hard:420}[diff]||600);
+  window.location.href=`result.html?score=${correct*200+G.stars*60}&correct=${correct}&total=5&time=${initTime}&stars=${G.stars}&timeout=1`;
+}
+
+// ═══════════════════════════════════════════════════════
+// CLUE SYSTEM
+// ═══════════════════════════════════════════════════════
+let pendingClue=-1;
+function openClue(i){
+  if(i>=CLUES.length) return;
+  pendingClue=i;
+  const cl=CLUES[i], used=G.usedClueQ.has(cl.forQ);
+  document.getElementById('clueTitle').textContent=`🔍 Manh mối ${i+1}`;
+  document.getElementById('clueBody').innerHTML=cl.t;
+  const w=document.getElementById('clueWarn'), b=document.getElementById('useClueBt');
+  if(used){
+    w.innerHTML='✓ Đã dùng — không mất thêm sao.'; w.style.color='var(--success)'; b.style.display='none';
+  } else {
+    w.innerHTML='⚠ Xem manh mối này sẽ mất <strong>1 ⭐</strong>'; w.style.color='var(--warning)'; b.style.display='';
+  }
+  document.getElementById('clueModal').classList.add('open');
+}
+function closeClue(){ document.getElementById('clueModal').classList.remove('open'); pendingClue=-1; }
+function doUseClue(){
+  if(pendingClue<0) return;
+  const cl=CLUES[pendingClue];
+  if(!G.usedClueQ.has(cl.forQ)){
+    G.usedClueQ.add(cl.forQ); loseStar();
+    // Mark SVG clue as used (fade out glow)
+    const sg=document.getElementById(`svgClue${pendingClue}`);
+    if(sg) sg.style.opacity='.35';
+  }
+  closeClue();
+}
+function loseStar(){
+  if(G.stars<=0) return; G.stars--;
+  document.querySelectorAll('.hud-star').forEach((s,i)=>s.classList.toggle('lost',i>=G.stars));
+  const t=document.getElementById('starToast'); t.classList.add('on');
+  setTimeout(()=>t.classList.remove('on'), 2600);
+}
+
+// ═══════════════════════════════════════════════════════
+// EXIT
+// ═══════════════════════════════════════════════════════
+function openExit(){ clearInterval(G.timer); document.getElementById('exitModal').classList.add('open'); }
+function closeExit(){ document.getElementById('exitModal').classList.remove('open'); G.timer=setInterval(tick,1000); }
+
+document.querySelectorAll('.modal-overlay').forEach(o=>{
+  o.addEventListener('click',e=>{
+    if(e.target===o){ o.classList.remove('open'); if(o.id==='exitModal'){G.timer=setInterval(tick,1000);} }
+  });
+});
+
+// Lock groups glow animation via CSS class toggle
+setInterval(()=>{
+  for(let i=0;i<5;i++){
+    if(!G.solved.has(i) && i!==G.activeLock){
+      const gl=document.getElementById(`lockGlow${i}`);
+      if(gl){
+        const cur=parseFloat(gl.getAttribute('opacity')||'0');
+        gl.setAttribute('opacity', cur>0.2?'0.1':'0.35');
+      }
+    }
+  }
+}, 1200);
+</script>
+</body>
+</html>

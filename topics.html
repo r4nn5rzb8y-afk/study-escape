@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Escape — Chọn chủ đề</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ---- Page header ---- */
+    .page-header {
+      padding: 3rem 0 2rem;
+      text-align: center;
+    }
+    .page-title {
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      font-weight: 800; letter-spacing: -1px; margin-bottom: 0.75rem;
+    }
+    .page-desc { color: var(--gray); font-size: 1rem; max-width: 480px; margin: 0 auto; }
+
+    /* ---- Filter tabs ---- */
+    .filter-section {
+      display: flex; align-items: center; gap: 0.75rem;
+      flex-wrap: wrap; margin-bottom: 2.5rem; justify-content: center;
+    }
+    .filter-tab {
+      padding: 0.45rem 1.1rem; border-radius: 999px;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      border: 1.5px solid rgba(99,102,241,0.2);
+      background: transparent; color: var(--gray);
+      transition: all var(--transition); font-family: var(--font);
+    }
+    .filter-tab:hover { border-color: var(--indigo2); color: var(--indigo2); }
+    .filter-tab.active {
+      background: var(--indigo); color: #fff; border-color: var(--indigo);
+    }
+
+    /* ---- Topic cards grid ---- */
+    .topics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 4rem;
+    }
+
+    .topic-card {
+      background: var(--navy2);
+      border: 1.5px solid rgba(99,102,241,0.13);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      overflow: hidden;
+      transition: all var(--transition);
+      cursor: pointer;
+      display: flex; flex-direction: column;
+    }
+    .topic-card:hover {
+      border-color: rgba(99,102,241,0.4);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+
+    /* Card top band */
+    .topic-band {
+      height: 6px;
+    }
+    .topic-band-blue   { background: linear-gradient(90deg, #6366F1, #818CF8); }
+    .topic-band-green  { background: linear-gradient(90deg, #22C55E, #4ADE80); }
+    .topic-band-orange { background: linear-gradient(90deg, #F59E0B, #FCD34D); }
+    .topic-band-pink   { background: linear-gradient(90deg, #EC4899, #F472B6); }
+    .topic-band-cyan   { background: linear-gradient(90deg, #06B6D4, #67E8F9); }
+
+    .topic-body { padding: 1.5rem; flex: 1; display: flex; flex-direction: column; }
+
+    .topic-icon-wrap {
+      width: 52px; height: 52px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem; margin-bottom: 1rem;
+    }
+
+    .topic-name {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 0.4rem;
+    }
+    .topic-desc {
+      font-size: 0.87rem; color: var(--gray); line-height: 1.65; flex: 1;
+      margin-bottom: 1.25rem;
+    }
+
+    .topic-meta {
+      display: flex; align-items: center; gap: 0.75rem;
+      flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+
+    .topic-rooms {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.8rem; color: var(--gray);
+    }
+
+    /* Difficulty bar */
+    .difficulty-wrap { margin-bottom: 1.25rem; }
+    .difficulty-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.78rem; color: var(--gray); margin-bottom: 6px;
+    }
+    .difficulty-dots {
+      display: flex; gap: 5px;
+    }
+    .difficulty-dot {
+      width: 28px; height: 6px; border-radius: 3px;
+      background: var(--navy3);
+      transition: background var(--transition);
+    }
+    .difficulty-dot.filled.easy   { background: var(--success); }
+    .difficulty-dot.filled.medium { background: var(--warning); }
+    .difficulty-dot.filled.hard   { background: var(--danger); }
+
+    /* Locked state */
+    .topic-card.locked {
+      opacity: 0.5; cursor: not-allowed;
+    }
+    .topic-card.locked:hover { transform: none; box-shadow: none; border-color: rgba(99,102,241,0.13); }
+
+    .lock-badge {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.78rem; color: var(--gray);
+    }
+
+    /* Select button */
+    .topic-footer {
+      padding: 0 1.5rem 1.5rem;
+    }
+    .topic-card .btn { width: 100%; }
+
+    /* Difficulty selector */
+    .difficulty-section {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.15);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      margin-bottom: 3rem;
+      display: none;
+    }
+    .difficulty-section.visible { display: block; }
+
+    .diff-title {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 1.25rem;
+    }
+    .diff-options {
+      display: flex; gap: 1rem; flex-wrap: wrap;
+    }
+    .diff-option {
+      flex: 1; min-width: 140px;
+      background: var(--navy3);
+      border: 1.5px solid transparent;
+      border-radius: var(--radius);
+      padding: 1rem; text-align: center;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .diff-option:hover { border-color: var(--indigo2); }
+    .diff-option.selected { border-color: var(--indigo); background: rgba(99,102,241,0.12); }
+    .diff-option-icon { font-size: 1.5rem; margin-bottom: 0.4rem; }
+    .diff-option-name { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .diff-option-desc { font-size: 0.78rem; color: var(--gray); }
+
+    .diff-confirm {
+      display: flex; justify-content: flex-end; align-items: center;
+      gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap;
+    }
+    .selected-topic-info {
+      font-size: 0.88rem; color: var(--gray);
+    }
+    .selected-topic-info strong { color: var(--light); }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== NAVIGATION ===================== -->
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">
+      <img src="logo-nav.svg" alt="Study Escape Logo" class="nav-logo"/>
+      <span class="nav-brand-text">Study Escape</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Trang chủ</a></li>
+      <li><a href="topics.html" class="active">Chủ đề</a></li>
+    </ul>
+    <a href="index.html" class="btn btn-secondary btn-sm">← Quay lại</a>
+  </nav>
+
+  <!-- ===================== CONTENT ===================== -->
+  <main class="page-content">
+    <div class="container">
+
+      <!-- Page Header -->
+      <div class="page-header anim-fadeInUp">
+        <span class="section-tag">Bước 1 / 3</span>
+        <h1 class="page-title">Chọn chủ đề</h1>
+        <p class="page-desc">Chọn môn học bạn muốn ôn luyện. Mỗi chủ đề có nhiều phòng với độ khó khác nhau.</p>
+      </div>
+
+      <!-- Filter tabs -->
+      <div class="filter-section anim-fadeInUp anim-delay-1">
+        <button class="filter-tab active" onclick="filterTopics('all', this)">Tất cả</button>
+        <button class="filter-tab" onclick="filterTopics('easy', this)">Dễ</button>
+        <button class="filter-tab" onclick="filterTopics('medium', this)">Trung bình</button>
+        <button class="filter-tab" onclick="filterTopics('hard', this)">Khó</button>
+      </div>
+
+      <!-- Difficulty Selector (appears after picking a topic) -->
+      <div class="difficulty-section" id="difficultySection">
+        <div class="diff-title">🎚️ Chọn độ khó</div>
+        <div class="diff-options">
+          <div class="diff-option selected" onclick="selectDifficulty('easy', this)">
+            <div class="diff-option-icon">🌱</div>
+            <div class="diff-option-name">Dễ</div>
+            <p class="diff-option-desc">15 phút · 3 phòng · Gợi ý nhiều</p>
+          </div>
+          <div class="diff-option" onclick="selectDifficulty('medium', this)">
+            <div class="diff-option-icon">🔥</div>
+            <div class="diff-option-name">Trung bình</div>
+            <p class="diff-option-desc">10 phút · 4 phòng · Gợi ý có giới hạn</p>
+          </div>
+          <div class="diff-option" onclick="selectDifficulty('hard', this)">
+            <div class="diff-option-icon">💀</div>
+            <div class="diff-option-name">Khó</div>
+            <p class="diff-option-desc">7 phút · 5 phòng · Không gợi ý</p>
+          </div>
+        </div>
+        <div class="diff-confirm">
+          <span class="selected-topic-info">
+            Chủ đề: <strong id="selectedTopicName">—</strong>
+          </span>
+          <button class="btn btn-secondary" onclick="closeDifficulty()">Hủy</button>
+          <a href="map.html" class="btn btn-primary" id="startBtn">
+            🚀 Bắt đầu
+          </a>
+        </div>
+      </div>
+
+      <!-- Topics Grid -->
+      <div class="topics-grid" id="topicsGrid">
+
+        <!-- Topic 1: Toán học -->
+        <div class="topic-card anim-fadeInUp" data-difficulty="medium" onclick="selectTopic(this, 'Toán học')">
+          <div class="topic-band topic-band-blue"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(99,102,241,0.15)">➕</div>
+            <div class="topic-name">Toán học</div>
+            <p class="topic-desc">Đại số, hình học, xác suất và thống kê dành cho lớp 10–12.</p>
+            <div class="topic-meta">
+              <span class="badge badge-indigo">Trung bình</span>
+              <span class="topic-rooms">🚪 4 phòng</span>
+            </div>
+            <div class="difficulty-wrap">
+              <div class="difficulty-label"><span>Độ khó</span><span>Trung bình</span></div>
+              <div class="difficulty-dots">
+                <div class="difficulty-dot filled medium"></div>
+                <div class="difficulty-dot filled medium"></div>
+                <div class="difficulty-dot filled medium"></div>
+                <div class="difficulty-dot"></div>
+                <div class="difficulty-dot"></div>
+              </div>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-primary">Chọn chủ đề này</button>
+          </div>
+        </div>
+
+        <!-- Topic 2: Vật lý -->
+        <div class="topic-card anim-fadeInUp anim-delay-1" data-difficulty="hard" onclick="selectTopic(this, 'Vật lý')">
+          <div class="topic-band topic-band-orange"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(245,158,11,0.15)">⚡</div>
+            <div class="topic-name">Vật lý</div>
+            <p class="topic-desc">Cơ học, điện học, quang học và nhiệt động lực học.</p>
+            <div class="topic-meta">
+              <span class="badge badge-danger">Khó</span>
+              <span class="topic-rooms">🚪 5 phòng</span>
+            </div>
+            <div class="difficulty-wrap">
+              <div class="difficulty-label"><span>Độ khó</span><span>Khó</span></div>
+              <div class="difficulty-dots">
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+              </div>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-primary">Chọn chủ đề này</button>
+          </div>
+        </div>
+
+        <!-- Topic 3: Hóa học -->
+        <div class="topic-card anim-fadeInUp anim-delay-2" data-difficulty="hard" onclick="selectTopic(this, 'Hóa học')">
+          <div class="topic-band topic-band-green"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(34,197,94,0.15)">🧪</div>
+            <div class="topic-name">Hóa học</div>
+            <p class="topic-desc">Bảng tuần hoàn, phản ứng hóa học và hữu cơ.</p>
+            <div class="topic-meta">
+              <span class="badge badge-danger">Khó</span>
+              <span class="topic-rooms">🚪 4 phòng</span>
+            </div>
+            <div class="difficulty-wrap">
+              <div class="difficulty-label"><span>Độ khó</span><span>Khó</span></div>
+              <div class="difficulty-dots">
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot filled hard"></div>
+                <div class="difficulty-dot"></div>
+              </div>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-primary">Chọn chủ đề này</button>
+          </div>
+        </div>
+
+        <!-- Topic 4: Lịch sử -->
+        <div class="topic-card anim-fadeInUp anim-delay-3" data-difficulty="easy" onclick="selectTopic(this, 'Lịch sử')">
+          <div class="topic-band topic-band-pink"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(236,72,153,0.15)">📜</div>
+            <div class="topic-name">Lịch sử</div>
+            <p class="topic-desc">Lịch sử Việt Nam và thế giới từ thời cổ đại đến hiện đại.</p>
+            <div class="topic-meta">
+              <span class="badge badge-success">Dễ</span>
+              <span class="topic-rooms">🚪 3 phòng</span>
+            </div>
+            <div class="difficulty-wrap">
+              <div class="difficulty-label"><span>Độ khó</span><span>Dễ</span></div>
+              <div class="difficulty-dots">
+                <div class="difficulty-dot filled easy"></div>
+                <div class="difficulty-dot filled easy"></div>
+                <div class="difficulty-dot"></div>
+                <div class="difficulty-dot"></div>
+                <div class="difficulty-dot"></div>
+              </div>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-primary">Chọn chủ đề này</button>
+          </div>
+        </div>
+
+        <!-- Topic 5: Tiếng Anh -->
+        <div class="topic-card anim-fadeInUp anim-delay-4" data-difficulty="easy" onclick="selectTopic(this, 'Tiếng Anh')">
+          <div class="topic-band topic-band-cyan"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(6,182,212,0.15)">🌐</div>
+            <div class="topic-name">Tiếng Anh</div>
+            <p class="topic-desc">Từ vựng, ngữ pháp và kỹ năng đọc hiểu tiếng Anh.</p>
+            <div class="topic-meta">
+              <span class="badge badge-success">Dễ</span>
+              <span class="topic-rooms">🚪 3 phòng</span>
+            </div>
+            <div class="difficulty-wrap">
+              <div class="difficulty-label"><span>Độ khó</span><span>Dễ</span></div>
+              <div class="difficulty-dots">
+                <div class="difficulty-dot filled easy"></div>
+                <div class="difficulty-dot filled easy"></div>
+                <div class="difficulty-dot"></div>
+                <div class="difficulty-dot"></div>
+                <div class="difficulty-dot"></div>
+              </div>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-primary">Chọn chủ đề này</button>
+          </div>
+        </div>
+
+        <!-- Topic 6: Sinh học (locked) -->
+        <div class="topic-card locked" data-difficulty="medium">
+          <div class="topic-band" style="background: var(--navy3)"></div>
+          <div class="topic-body">
+            <div class="topic-icon-wrap" style="background:rgba(148,163,184,0.1)">🧬</div>
+            <div class="topic-name">Sinh học</div>
+            <p class="topic-desc">Di truyền học, sinh thái và tế bào học.</p>
+            <div class="topic-meta">
+              <span class="badge badge-indigo">Trung bình</span>
+              <span class="topic-rooms">🚪 4 phòng</span>
+              <span class="lock-badge">🔒 Sắp ra mắt</span>
+            </div>
+          </div>
+          <div class="topic-footer">
+            <button class="btn btn-secondary" disabled>🔒 Chưa mở khoá</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-brand">
+        <img src="logo-nav.svg" alt="" style="height:28px;vertical-align:middle;margin-right:8px;filter:brightness(1.2)"/>
+        Study Escape
+      </div>
+      <p class="footer-text">Được tạo bởi Nhóm 2 — Lớp 11.1 · 2026</p>
+    </div>
+  </footer>
+
+  <script>
+    let selectedDifficulty = 'easy';
+
+    function selectTopic(card, topicName) {
+      if (card.classList.contains('locked')) return;
+      // Highlight selected
+      document.querySelectorAll('.topic-card').forEach(c => c.style.borderColor = '');
+      card.style.borderColor = 'var(--indigo)';
+      // Store in session
+      sessionStorage.setItem('topic', topicName);
+      // Show difficulty panel
+      document.getElementById('selectedTopicName').textContent = topicName;
+      const diffSection = document.getElementById('difficultySection');
+      diffSection.classList.add('visible');
+      diffSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeDifficulty() {
+      document.getElementById('difficultySection').classList.remove('visible');
+      document.querySelectorAll('.topic-card').forEach(c => c.style.borderColor = '');
+    }
+
+    function selectDifficulty(level, el) {
+      document.querySelectorAll('.diff-option').forEach(o => o.classList.remove('selected'));
+      el.classList.add('selected');
+      selectedDifficulty = level;
+      sessionStorage.setItem('difficulty', level);
+    }
+
+    function filterTopics(level, btn) {
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.topic-card').forEach(card => {
+        if (level === 'all' || card.dataset.difficulty === level) {
+          card.style.display = '';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Save selected topic to sessionStorage when navigating
+    document.getElementById('startBtn').addEventListener('click', function(e) {
+      sessionStorage.setItem('difficulty', selectedDifficulty);
+    });
+  </script>
+  <script type="module" src="js/user-widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Escape — Kết quả</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ---- Result hero ---- */
+    .result-hero {
+      padding: 3rem 0 2rem; text-align: center; position: relative;
+    }
+    .result-hero::before {
+      content: '';
+      position: absolute; top: -100px; left: 50%; transform: translateX(-50%);
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .result-badge {
+      display: inline-block;
+      font-size: 5rem; margin-bottom: 1rem;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .result-title {
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 900; letter-spacing: -1px; margin-bottom: 0.5rem;
+    }
+
+    .result-subtitle {
+      font-size: 1rem; color: var(--gray);
+      max-width: 460px; margin: 0 auto 2rem;
+    }
+
+    /* ---- Score card ---- */
+    .score-card {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.2);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .score-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--indigo), var(--indigo2), var(--success));
+    }
+
+    .score-main {
+      display: flex; align-items: center; justify-content: center; gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .score-number {
+      font-size: clamp(3rem, 10vw, 5rem);
+      font-weight: 900; letter-spacing: -3px;
+      background: linear-gradient(135deg, #fff 0%, var(--indigo2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .score-unit { font-size: 1.2rem; color: var(--gray); font-weight: 600; }
+
+    /* Stars rating */
+    .stars {
+      display: flex; justify-content: center; gap: 0.4rem; margin-bottom: 1.5rem; font-size: 2rem;
+    }
+    .star { opacity: 0.2; transition: all 0.3s; }
+    .star.lit { opacity: 1; }
+
+    /* ---- Stats grid ---- */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem; margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.12);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      text-align: center;
+      transition: all var(--transition);
+    }
+    .stat-card:hover { border-color: rgba(99,102,241,0.3); transform: translateY(-2px); }
+
+    .stat-card-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .stat-card-val  { font-size: 1.5rem; font-weight: 800; margin-bottom: 0.25rem; }
+    .stat-card-lbl  { font-size: 0.78rem; color: var(--gray); font-weight: 500; }
+
+    /* ---- Knowledge explanations ---- */
+    .knowledge-section { margin-bottom: 2rem; }
+
+    .knowledge-title {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .knowledge-item {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.1);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 0.75rem;
+      display: flex; gap: 1rem; align-items: flex-start;
+      transition: all var(--transition);
+    }
+    .knowledge-item:hover { border-color: rgba(99,102,241,0.25); }
+
+    .knowledge-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .knowledge-icon.correct { background: rgba(34,197,94,0.12); }
+    .knowledge-icon.wrong   { background: rgba(239,68,68,0.12); }
+
+    .knowledge-q { font-size: 0.88rem; font-weight: 600; margin-bottom: 0.4rem; line-height: 1.5; }
+    .knowledge-status { font-size: 0.75rem; font-weight: 700; margin-bottom: 0.4rem; }
+    .knowledge-status.correct { color: var(--success); }
+    .knowledge-status.wrong   { color: var(--danger); }
+    .knowledge-exp { font-size: 0.82rem; color: var(--gray); line-height: 1.65; }
+
+    /* ---- Progress / Achievements ---- */
+    .achievements-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem; margin-bottom: 2rem;
+    }
+
+    .achievement {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.1);
+      border-radius: var(--radius);
+      padding: 1rem;
+      display: flex; gap: 0.75rem; align-items: center;
+      transition: all var(--transition);
+    }
+    .achievement:hover { border-color: rgba(99,102,241,0.3); }
+
+    .achievement-icon {
+      width: 44px; height: 44px; flex-shrink: 0;
+      border-radius: 12px; background: rgba(99,102,241,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+    }
+    .achievement.unlocked .achievement-icon { background: rgba(245,158,11,0.15); }
+    .achievement.locked   .achievement-icon { background: rgba(148,163,184,0.08); filter: grayscale(1); }
+
+    .achievement-name { font-size: 0.88rem; font-weight: 700; margin-bottom: 0.2rem; }
+    .achievement-desc { font-size: 0.75rem; color: var(--gray); }
+
+    /* ---- Overall progress bar ---- */
+    .course-progress {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.13);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .course-progress-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 1rem; }
+    .rooms-dots {
+      display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;
+    }
+    .room-dot {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem; font-weight: 700;
+    }
+    .room-dot.done    { background: var(--success); color: #fff; }
+    .room-dot.current { background: var(--indigo); color: #fff; }
+    .room-dot.locked  { background: var(--navy3); color: var(--gray); }
+    .room-dot-arrow   { color: var(--gray); font-size: 0.9rem; }
+
+    /* ---- Action buttons ---- */
+    .result-actions {
+      display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+      margin-bottom: 4rem;
+    }
+
+    /* ---- Timeout overlay ---- */
+    .timeout-banner {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .timeout-icon { font-size: 1.5rem; }
+    .timeout-text { font-size: 0.9rem; color: #F87171; }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== NAV ===================== -->
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">
+      <img src="logo-nav.svg" alt="Study Escape Logo" class="nav-logo"/>
+      <span class="nav-brand-text">Study Escape</span>
+    </a>
+    <div style="display:flex;align-items:center;gap:0.75rem;">
+      <span class="badge badge-indigo" id="navRoom">Phòng 2 / 4</span>
+      <a href="map.html" class="btn btn-secondary btn-sm">← Bản đồ</a>
+    </div>
+  </nav>
+
+  <!-- ===================== CONTENT ===================== -->
+  <main class="page-content">
+    <div class="container">
+
+      <!-- Timeout banner (hidden by default) -->
+      <div class="timeout-banner" id="timeoutBanner" style="display:none">
+        <span class="timeout-icon">⏰</span>
+        <span class="timeout-text"><strong>Hết giờ!</strong> Bạn đã vượt quá giới hạn thời gian. Điểm bị trừ 200.</span>
+      </div>
+
+      <!-- Result Hero -->
+      <div class="result-hero anim-fadeInUp">
+        <div class="result-badge" id="resultBadge">🏆</div>
+        <h1 class="result-title" id="resultTitle">
+          <span class="text-glow">Xuất sắc!</span>
+        </h1>
+        <p class="result-subtitle" id="resultSubtitle">
+          Bạn đã hoàn thành phòng 2 với thành tích tuyệt vời. Tiếp tục phát huy!
+        </p>
+
+        <!-- Stars -->
+        <div class="stars">
+          <span class="star" id="star1">⭐</span>
+          <span class="star" id="star2">⭐</span>
+          <span class="star" id="star3">⭐</span>
+        </div>
+      </div>
+
+      <!-- Score card -->
+      <div class="score-card anim-fadeInUp anim-delay-1">
+        <div class="score-main">
+          <div class="score-number" id="finalScore">1050</div>
+          <div class="score-unit">điểm</div>
+        </div>
+        <div class="progress-bar-wrap" style="max-width:300px;margin:0 auto;">
+          <div class="progress-bar-fill" id="scoreBar" style="width:0%"></div>
+        </div>
+        <div style="font-size:0.8rem;color:var(--gray);margin-top:0.5rem">so với tối đa 1500 điểm</div>
+      </div>
+
+      <!-- Stats grid -->
+      <div class="stats-grid anim-fadeInUp anim-delay-2">
+        <div class="stat-card">
+          <div class="stat-card-icon">✅</div>
+          <div class="stat-card-val" id="statCorrect" style="color:var(--success)">4/5</div>
+          <div class="stat-card-lbl">Câu trả lời đúng</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">⏱️</div>
+          <div class="stat-card-val" id="statTime" style="color:var(--warning)">8:32</div>
+          <div class="stat-card-lbl">Thời gian hoàn thành</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">⭐</div>
+          <div class="stat-card-val" id="statHints" style="color:var(--warning)">5 ⭐</div>
+          <div class="stat-card-lbl">Sao đạt được</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">📈</div>
+          <div class="stat-card-val" id="statAccuracy" style="color:var(--indigo2)">80%</div>
+          <div class="stat-card-lbl">Độ chính xác</div>
+        </div>
+      </div>
+
+      <!-- Course progress -->
+      <div class="course-progress anim-fadeInUp anim-delay-3">
+        <div class="course-progress-title">🗺️ Tiến độ toàn khóa — <span id="courseTopicName">Toán học</span></div>
+        <div class="rooms-dots" id="roomsDots">
+          <!-- Rendered by JS -->
+        </div>
+        <div class="mt-2">
+          <div class="hud-progress-label" style="font-size:0.8rem;color:var(--gray);display:flex;justify-content:space-between;margin-bottom:6px">
+            <span>Tiến độ tổng thể</span><span>50%</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" style="width:50%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Knowledge explanations — rendered by JS -->
+      <div class="knowledge-section anim-fadeInUp anim-delay-4">
+        <div class="knowledge-title">📚 Ôn lại kiến thức</div>
+        <div id="knowledgeList">
+          <!-- Dynamic from sessionStorage -->
+        </div>
+      </div>
+
+      <!-- Achievements -->
+      <div class="anim-fadeInUp">
+        <div class="knowledge-title">🏅 Thành tích</div>
+        <div class="achievements-grid">
+          <div class="achievement unlocked">
+            <div class="achievement-icon">🔥</div>
+            <div>
+              <div class="achievement-name">Khởi đầu tốt</div>
+              <p class="achievement-desc">Hoàn thành phòng đầu tiên</p>
+            </div>
+          </div>
+          <div class="achievement unlocked">
+            <div class="achievement-icon">⚡</div>
+            <div>
+              <div class="achievement-name">Tốc độ ánh sáng</div>
+              <p class="achievement-desc">Hoàn thành trong 10 phút</p>
+            </div>
+          </div>
+          <div class="achievement unlocked">
+            <div class="achievement-icon">🧠</div>
+            <div>
+              <div class="achievement-name">Bộ não siêu việt</div>
+              <p class="achievement-desc">Trả lời đúng 80%+ câu hỏi</p>
+            </div>
+          </div>
+          <div class="achievement locked">
+            <div class="achievement-icon">💎</div>
+            <div>
+              <div class="achievement-name">Hoàn hảo</div>
+              <p class="achievement-desc">Đúng 100% câu, không dùng gợi ý</p>
+            </div>
+          </div>
+          <div class="achievement locked">
+            <div class="achievement-icon">🏆</div>
+            <div>
+              <div class="achievement-name">Chinh phục</div>
+              <p class="achievement-desc">Hoàn thành tất cả phòng</p>
+            </div>
+          </div>
+          <div class="achievement locked">
+            <div class="achievement-icon">🌟</div>
+            <div>
+              <div class="achievement-name">Huyền thoại</div>
+              <p class="achievement-desc">Đạt 3 sao tất cả phòng</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="result-actions anim-fadeInUp">
+        <button class="btn btn-ghost" onclick="replayRoom()">🔄 Chơi lại phòng này</button>
+        <a href="map.html" class="btn btn-secondary">🗺️ Về bản đồ</a>
+        <button class="btn btn-primary btn-lg" id="nextRoomBtn" onclick="goNextRoom()">
+          🚀 Phòng tiếp theo
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-brand">
+        <img src="logo-nav.svg" alt="" style="height:28px;vertical-align:middle;margin-right:8px;filter:brightness(1.2)"/>
+        Study Escape
+      </div>
+      <p class="footer-text">Được tạo bởi Nhóm 2 — Lớp 11.1 · 2026</p>
+    </div>
+  </footer>
+
+  <script>
+    // Parse URL params
+    const params = new URLSearchParams(window.location.search);
+    const score   = parseInt(params.get('score')   || '1050');
+    const correct = parseInt(params.get('correct') || '4');
+    const total   = parseInt(params.get('total')   || '5');
+    const time    = parseInt(params.get('time')    || '512');
+    const hints   = parseInt(params.get('hints')   || '0');
+    const stars   = parseInt(params.get('stars')   || sessionStorage.getItem('lastStars') || '4');
+    const timeout = params.get('timeout') === '1';
+
+    // Topic
+    const topic = sessionStorage.getItem('topic') || 'Toán học';
+    document.getElementById('courseTopicName').textContent = topic;
+
+    // ===== Tên phòng theo môn (khớp với map.html) =====
+    const ROOM_NAMES_RESULT = {
+      "Toán học":   ["Căn phòng số học", "Phòng phân số", "Mê cung hình học", "Đại sảnh phương trình"],
+      "Vật lý":     ["Phòng lực", "Xưởng thí nghiệm", "Căn phòng âm thanh", "Hầm năng lượng", "Tháp tổng hợp"],
+      "Hóa học":    ["Phòng nguyên tử", "Phòng thí nghiệm", "Kho hoá chất", "Đại sảnh hoá học"],
+      "Lịch sử":    ["Căn phòng cổ đại", "Chiến trường Bạch Đằng", "Kinh thành Thăng Long", "Sử ký toàn thư"],
+      "Tiếng Anh":  ["Phòng từ vựng", "Thư viện ngữ pháp", "Phòng hội thoại", "Đấu trường ngôn ngữ"],
+    };
+    const roomNum = parseInt(sessionStorage.getItem('roomNum') || '2');
+    const roomNamesArr = ROOM_NAMES_RESULT[topic] || ROOM_NAMES_RESULT["Toán học"];
+    const totalRooms = roomNamesArr.length;
+
+    // ===== Render dots tiến độ phòng động =====
+    const roomsDotsEl = document.querySelector('.rooms-dots');
+    if (roomsDotsEl) {
+      roomsDotsEl.innerHTML = '';
+      roomNamesArr.forEach((name, i) => {
+        const rn = i + 1;
+        let cls = rn < roomNum ? 'done' : rn === roomNum ? 'current' : 'locked';
+        let txt = rn < roomNum ? '✓' : rn === roomNum ? '★' : (rn === totalRooms ? '👑' : rn);
+        const dot = document.createElement('div');
+        dot.className = `room-dot ${cls}`;
+        dot.setAttribute('data-tooltip', `Phòng ${rn} — ${name}`);
+        dot.textContent = txt;
+        roomsDotsEl.appendChild(dot);
+        if (i < totalRooms - 1) {
+          const arrow = document.createElement('span');
+          arrow.className = 'room-dot-arrow';
+          arrow.textContent = '→';
+          roomsDotsEl.appendChild(arrow);
+        }
+      });
+    }
+
+    // Tiến độ tổng thể
+    const progressPct = Math.round(roomNum / totalRooms * 100);
+    document.querySelector('.rooms-dots').parentElement
+      .querySelectorAll('span')[1] && null; // no-op
+    const progLabel = document.querySelector('.hud-progress-label span:last-child');
+    if (progLabel) progLabel.textContent = progressPct + '%';
+    const progBar = document.querySelector('.course-progress .progress-bar-fill');
+    if (progBar) progBar.style.width = progressPct + '%';
+
+    // ===== Render phần Ôn lại kiến thức từ session =====
+    const knowledgeList = document.getElementById('knowledgeList');
+    let answeredLog = [];
+    try { answeredLog = JSON.parse(sessionStorage.getItem('lastAnswered') || '[]'); } catch(e) {}
+
+    if (answeredLog.length > 0) {
+      answeredLog.forEach(item => {
+        const isC = item.isCorrect;
+        const div = document.createElement('div');
+        div.className = 'knowledge-item';
+        div.innerHTML = `
+          <div class="knowledge-icon ${isC ? 'correct' : 'wrong'}">${isC ? '✅' : '❌'}</div>
+          <div>
+            <div class="knowledge-status ${isC ? 'correct' : 'wrong'}">${isC ? 'Trả lời đúng' : 'Trả lời sai'}</div>
+            <div class="knowledge-q">${item.text}</div>
+            <div class="knowledge-exp">${item.explanation}</div>
+          </div>`;
+        knowledgeList.appendChild(div);
+      });
+    } else {
+      // Fallback nếu không có data (vào thẳng result.html)
+      knowledgeList.innerHTML = `
+        <div style="padding:1.25rem;background:var(--navy2);border:1px solid rgba(99,102,241,0.1);border-radius:12px;color:var(--gray);font-size:0.88rem;text-align:center">
+          Hoàn thành một phòng chơi để xem phần ôn tập kiến thức tại đây.
+        </div>`;
+    }
+
+    // Timeout banner
+    if (timeout) {
+      document.getElementById('timeoutBanner').style.display = 'flex';
+    }
+
+    // Set score
+    document.getElementById('finalScore').textContent = score.toLocaleString('vi-VN');
+
+    // Score bar (max 1500)
+    const scorePct = Math.min(100, Math.round(score / 1500 * 100));
+    document.getElementById('scoreBar').style.width = scorePct + '%';
+
+    // Accuracy
+    const accuracy = total > 0 ? Math.round(correct / total * 100) : 0;
+    document.getElementById('statCorrect').textContent = `${correct}/${total}`;
+    document.getElementById('statAccuracy').textContent = `${accuracy}%`;
+
+    // Time
+    const m = Math.floor(time / 60);
+    const s = time % 60;
+    document.getElementById('statTime').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+
+    // Hints → hiển thị số sao còn lại
+    document.getElementById('statHints').textContent = `${stars} ⭐`;
+
+    // Stars & result message — dùng stars từ game (1-5)
+    for (let i = 1; i <= 5; i++) {
+      setTimeout(() => {
+        const el = document.getElementById(`star${i}`);
+        if (el) el.classList.toggle('lit', i <= stars);
+      }, i * 250);
+    }
+
+    const results = [
+      { min: 5, badge: '🏆', title: 'Hoàn hảo!',  sub: 'Bạn giải sạch 5 ổ khoá, không cần manh mối nào. Đỉnh cao!' },
+      { min: 4, badge: '🌟', title: 'Xuất sắc!',   sub: 'Gần hoàn hảo! Lần sau thử không dùng manh mối nhé.' },
+      { min: 3, badge: '😊', title: 'Tốt lắm!',    sub: 'Hoàn thành tốt. Ôn lại phần giải thích để cải thiện!' },
+      { min: 0, badge: '💪', title: 'Cố lên!',     sub: 'Đọc kỹ phần kiến thức bên dưới và thử lại!' },
+    ];
+    const res = results.find(r => stars >= r.min);
+    document.getElementById('resultBadge').textContent = res.badge;
+    document.getElementById('resultTitle').innerHTML = `<span class="text-glow">${res.title}</span>`;
+    document.getElementById('resultSubtitle').textContent = res.sub;
+
+    // ── Xác định phòng tiếp theo ──────────────────────────────
+    const TOTAL_ROOMS = {
+      "Toán học":4, "Vật lý":5, "Hóa học":4, "Lịch sử":4, "Tiếng Anh":4
+    };
+    const maxRooms = TOTAL_ROOMS[topic] || 4;
+    const nextRoom = roomNum + 1;
+
+    // Lưu progress phòng này vào localStorage (để map.html đọc)
+    const progressKey = `progress_${topic}`;
+    const existingProgress = JSON.parse(localStorage.getItem(progressKey) || '{}');
+    existingProgress[roomNum] = {
+      completed: true,
+      score: score,
+      stars: stars,
+      correct: correct,
+      total: total
+    };
+    localStorage.setItem(progressKey, JSON.stringify(existingProgress));
+
+    // Ẩn nút Phòng tiếp theo nếu đã hết phòng
+    if (nextRoom > maxRooms) {
+      const nb = document.getElementById('nextRoomBtn');
+      if (nb) { nb.textContent = '🏆 Hoàn thành khoá học!'; nb.onclick = () => { window.location.href = 'map.html'; }; }
+    }
+
+    function replayRoom() {
+      sessionStorage.setItem('roomNum', roomNum);
+      window.location.href = 'room.html';
+    }
+
+    function goNextRoom() {
+      if (nextRoom > maxRooms) { window.location.href = 'map.html'; return; }
+      sessionStorage.setItem('roomNum', nextRoom);
+      window.location.href = 'room.html';
+    }
+  </script>
+  <script type="module" src="js/user-widget.js"></script>
+</body>
+</html>

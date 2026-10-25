@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Escape — Bản đồ phòng chơi</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ---- Topic bar ---- */
+    .topic-bar {
+      background: var(--navy2);
+      border-bottom: 1px solid rgba(99,102,241,0.15);
+      padding: 1rem 0;
+    }
+    .topic-bar-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 1rem;
+    }
+    .topic-bar-title { font-size: 1rem; font-weight: 700; }
+    .topic-bar-meta  { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+
+    /* ---- Overall progress ---- */
+    .overall-progress {
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.15);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem 2rem;
+      margin-bottom: 2.5rem;
+      display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;
+    }
+    .progress-circle-wrap { position: relative; }
+    .progress-circle {
+      width: 80px; height: 80px;
+    }
+    .progress-circle-bg {
+      fill: none; stroke: var(--navy3); stroke-width: 8;
+    }
+    .progress-circle-fg {
+      fill: none; stroke: var(--indigo); stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 220; stroke-dashoffset: 165; /* 25% */
+      transform: rotate(-90deg); transform-origin: 50% 50%;
+      transition: stroke-dashoffset 0.8s ease;
+    }
+    .progress-circle-text {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; font-weight: 800;
+    }
+
+    .overall-info { flex: 1; min-width: 200px; }
+    .overall-title { font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .overall-stats { display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .overall-stat-val { font-size: 1.3rem; font-weight: 800; display: block; }
+    .overall-stat-lbl { font-size: 0.78rem; color: var(--gray); }
+
+    /* ---- Map path ---- */
+    .map-section { margin-bottom: 4rem; }
+    .map-label {
+      font-size: 0.78rem; font-weight: 700; color: var(--indigo2);
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1.5rem;
+    }
+
+    .rooms-path {
+      position: relative;
+      display: flex; flex-direction: column; gap: 0;
+    }
+
+    .path-row {
+      display: flex; align-items: center;
+      margin-bottom: 0;
+    }
+
+    /* The connecting line */
+    .path-line {
+      width: 3px; height: 48px;
+      background: rgba(99,102,241,0.2);
+      margin: 0 40px;
+      border-radius: 2px;
+      position: relative;
+    }
+    .path-line.done {
+      background: var(--indigo);
+    }
+
+    /* ---- Room card ---- */
+    .room-card {
+      flex: 1;
+      background: var(--navy2);
+      border: 2px solid rgba(99,102,241,0.13);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      display: flex; align-items: center; gap: 1.25rem;
+      cursor: pointer; transition: all var(--transition);
+      position: relative; overflow: hidden;
+    }
+
+    .room-card::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      background: transparent; transition: background var(--transition);
+    }
+
+    /* States */
+    .room-card.completed {
+      border-color: rgba(34,197,94,0.35);
+    }
+    .room-card.completed::before { background: var(--success); }
+
+    .room-card.current {
+      border-color: var(--indigo);
+      animation: pulse-glow 2.5s infinite;
+    }
+    .room-card.current::before { background: var(--indigo); }
+
+    .room-card.locked {
+      opacity: 0.45; cursor: not-allowed;
+    }
+    .room-card.locked:hover { transform: none; box-shadow: none; }
+
+    .room-card:not(.locked):hover {
+      transform: translateX(4px);
+      border-color: rgba(99,102,241,0.5);
+    }
+
+    .room-number-badge {
+      width: 52px; height: 52px; flex-shrink: 0;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      background: rgba(99,102,241,0.1);
+      position: relative;
+    }
+    .room-card.completed .room-number-badge {
+      background: rgba(34,197,94,0.1);
+    }
+    .room-card.locked .room-number-badge {
+      background: rgba(148,163,184,0.08);
+    }
+
+    .room-check {
+      position: absolute; top: -4px; right: -4px;
+      width: 18px; height: 18px;
+      background: var(--success); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; border: 2px solid var(--navy2);
+    }
+
+    .room-info { flex: 1; min-width: 0; }
+    .room-name { font-size: 1rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .room-desc { font-size: 0.83rem; color: var(--gray); margin-bottom: 0.5rem; }
+
+    .room-meta {
+      display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;
+    }
+    .room-meta-item {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 0.78rem; color: var(--gray);
+    }
+
+    .room-action { margin-left: auto; flex-shrink: 0; }
+
+    /* Score display for completed rooms */
+    .room-score {
+      text-align: right;
+    }
+    .room-score-val { font-size: 1.1rem; font-weight: 800; color: var(--success); }
+    .room-score-lbl { font-size: 0.72rem; color: var(--gray); }
+
+    /* ---- Legend ---- */
+    .legend {
+      display: flex; gap: 2rem; flex-wrap: wrap;
+      background: var(--navy2);
+      border: 1px solid rgba(99,102,241,0.1);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      margin-bottom: 3rem;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; color: var(--gray);
+    }
+    .legend-dot {
+      width: 12px; height: 12px; border-radius: 3px;
+    }
+    .legend-dot.completed { background: var(--success); }
+    .legend-dot.current   { background: var(--indigo); }
+    .legend-dot.locked    { background: var(--navy3); }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== NAVIGATION ===================== -->
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">
+      <img src="logo-nav.svg" alt="Study Escape Logo" class="nav-logo"/>
+      <span class="nav-brand-text">Study Escape</span>
+    </a>
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <span id="navTopicBadge" class="badge badge-indigo">Toán học</span>
+      <a href="topics.html" class="btn btn-secondary btn-sm">← Chủ đề</a>
+    </div>
+  </nav>
+
+  <!-- ===================== CONTENT ===================== -->
+  <main class="page-content">
+
+    <!-- Topic bar -->
+    <div class="topic-bar">
+      <div class="container">
+        <div class="topic-bar-inner">
+          <div>
+            <span class="section-tag" style="margin-bottom:0">Bước 2 / 3</span>
+            <div class="topic-bar-title mt-1">Bản đồ phòng chơi — <span id="topicName">Toán học</span></div>
+          </div>
+          <div class="topic-bar-meta">
+            <span class="badge badge-warning" id="diffBadge">Trung bình</span>
+            <span class="text-sm text-muted">⏱️ 10 phút/phòng</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="container" style="padding-top:2rem;">
+
+      <!-- Overall progress -->
+      <div class="overall-progress anim-fadeInUp">
+        <div class="progress-circle-wrap">
+          <svg class="progress-circle" viewBox="0 0 80 80">
+            <circle class="progress-circle-bg" cx="40" cy="40" r="34"/>
+            <circle class="progress-circle-fg" id="progressCircle" cx="40" cy="40" r="34"/>
+          </svg>
+          <div class="progress-circle-text">1/4</div>
+        </div>
+        <div class="overall-info">
+          <div class="overall-title">Tiến độ tổng thể</div>
+          <div class="progress-bar-wrap mt-1">
+            <div class="progress-bar-fill" id="overallBar" style="width:25%"></div>
+          </div>
+          <div class="overall-stats">
+            <div>
+              <span class="overall-stat-val">1</span>
+              <span class="overall-stat-lbl">Phòng hoàn thành</span>
+            </div>
+            <div>
+              <span class="overall-stat-val">3</span>
+              <span class="overall-stat-lbl">Phòng còn lại</span>
+            </div>
+            <div>
+              <span class="overall-stat-val">850</span>
+              <span class="overall-stat-lbl">Điểm hiện tại</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="legend anim-fadeInUp anim-delay-1">
+        <div class="legend-item"><div class="legend-dot completed"></div> Đã hoàn thành</div>
+        <div class="legend-item"><div class="legend-dot current"></div> Phòng hiện tại</div>
+        <div class="legend-item"><div class="legend-dot locked"></div> Đang khoá</div>
+      </div>
+
+      <!-- Map -->
+      <div class="map-section anim-fadeInUp anim-delay-2">
+        <div class="map-label">🗺️ Lộ trình phòng chơi</div>
+        <div class="rooms-path" id="roomsPath">
+          <!-- Rooms rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Bottom actions -->
+      <div class="flex-between flex-wrap gap-2" style="margin-bottom:3rem;">
+        <a href="topics.html" class="btn btn-secondary">← Đổi chủ đề</a>
+        <a href="room.html" class="btn btn-primary btn-lg" id="continueBtn">🚀 Tiếp tục chơi</a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-brand">
+        <img src="logo-nav.svg" alt="" style="height:28px;vertical-align:middle;margin-right:8px;filter:brightness(1.2)"/>
+        Study Escape
+      </div>
+      <p class="footer-text">Được tạo bởi Nhóm 2 — Lớp 11.1 · 2026</p>
+    </div>
+  </footer>
+
+  <script>
+    // ===== DỮ LIỆU PHÒNG THEO MÔN HỌC =====
+    const ROOM_DATA = {
+      "Toán học": [
+        { icon: "🏛️", name: "Căn phòng số học",    desc: "Các số tự nhiên, số nguyên tố và quy tắc chia hết.", questions: 5, time: "10 phút", status: "current", score: null },
+        { icon: "🔬", name: "Phòng phân số",         desc: "Phân số, rút gọn, quy đồng và các phép tính.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "📐", name: "Mê cung hình học",      desc: "Góc, đường thẳng, hình chữ nhật và diện tích.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "👑", name: "Đại sảnh phương trình", desc: "Phương trình bậc nhất và bài toán tổng hợp.", questions: 7, time: "15 phút", status: "boss", score: null },
+      ],
+      "Vật lý": [
+        { icon: "⚡", name: "Phòng lực và chuyển động", desc: "Khái niệm lực, vận tốc và quán tính.", questions: 5, time: "10 phút", status: "current", score: null },
+        { icon: "🔬", name: "Xưởng thí nghiệm",         desc: "Trọng lượng, công cơ học và định luật Newton.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "🔊", name: "Căn phòng âm thanh",        desc: "Sóng âm, môi trường truyền âm và tốc độ âm.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "💡", name: "Hầm năng lượng",            desc: "Công suất, áp suất và các dạng năng lượng.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "👑", name: "Tháp vật lý tổng hợp",     desc: "Tổng hợp toàn bộ — thử thách cuối cùng!", questions: 7, time: "15 phút", status: "boss", score: null },
+      ],
+      "Hóa học": [
+        { icon: "⚗️", name: "Phòng nguyên tử",       desc: "Cấu tạo nguyên tử, proton và electron.", questions: 5, time: "10 phút", status: "current", score: null },
+        { icon: "🔬", name: "Phòng thí nghiệm",       desc: "Đơn chất, hợp chất và phản ứng hóa học.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "🧪", name: "Kho hoá chất",           desc: "Nồng độ dung dịch và khối lượng mol.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "👑", name: "Đại sảnh hoá học",       desc: "Tổng hợp phản ứng và công thức phân tử.", questions: 7, time: "15 phút", status: "boss", score: null },
+      ],
+      "Lịch sử": [
+        { icon: "🏺", name: "Căn phòng cổ đại",       desc: "Các nhà nước đầu tiên và văn minh cổ đại.", questions: 5, time: "10 phút", status: "current", score: null },
+        { icon: "⚔️", name: "Chiến trường Bạch Đằng", desc: "Ngô Quyền, Hai Bà Trưng và thời Bắc thuộc.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "🏯", name: "Kinh thành Thăng Long",   desc: "Nhà Lý, nhà Trần và các triều đại độc lập.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "👑", name: "Sử ký toàn thư",          desc: "Tổng hợp lịch sử Việt Nam và thế giới.", questions: 7, time: "15 phút", status: "boss", score: null },
+      ],
+      "Tiếng Anh": [
+        { icon: "🔤", name: "Phòng từ vựng",        desc: "Danh từ, tính từ và các loại từ cơ bản.", questions: 5, time: "10 phút", status: "current", score: null },
+        { icon: "📖", name: "Thư viện ngữ pháp",    desc: "Hiện tại đơn, hiện tại tiếp diễn và câu phủ định.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "🗣️", name: "Phòng hội thoại",      desc: "There is/are, câu hỏi và câu trả lời.", questions: 5, time: "10 phút", status: "locked", score: null },
+        { icon: "👑", name: "Đấu trường ngôn ngữ",  desc: "Tổng hợp ngữ pháp và từ vựng toàn diện.", questions: 7, time: "15 phút", status: "boss", score: null },
+      ],
+    };
+
+    // ===== ĐỌC PROGRESS TỪ LOCALSTORAGE =====
+    const topic = sessionStorage.getItem('topic') || 'Toán học';
+    const difficulty = sessionStorage.getItem('difficulty') || 'medium';
+    const progressKey = `progress_${topic}`;
+    const savedProgress = JSON.parse(localStorage.getItem(progressKey) || '{}');
+
+    // Áp dụng progress vào ROOM_DATA
+    const rooms = ROOM_DATA[topic] || ROOM_DATA["Toán học"];
+    rooms.forEach((room, i) => {
+      const roomN = i + 1;
+      if (savedProgress[roomN]?.completed) {
+        room.status = 'completed';
+        room.score  = savedProgress[roomN].score || 0;
+        room.stars  = savedProgress[roomN].stars || 0;
+      }
+    });
+    // Phòng tiếp theo sau completed → current
+    let foundCurrent = false;
+    rooms.forEach((room, i) => {
+      if (room.status === 'current' && !foundCurrent) foundCurrent = true;
+    });
+    if (!foundCurrent) {
+      // Tìm phòng locked đầu tiên sau chuỗi completed → set current
+      for (let i = 0; i < rooms.length; i++) {
+        if (rooms[i].status === 'locked') {
+          rooms[i].status = 'current';
+          break;
+        }
+      }
+    }
+    // Nếu tất cả completed (trừ boss) → set boss là current
+    const nonBoss = rooms.filter(r => r.status !== 'boss');
+    const allNonBossDone = nonBoss.every(r => r.status === 'completed');
+    if (allNonBossDone) {
+      const boss = rooms.find(r => r.status === 'boss');
+      if (boss) boss.status = 'current';
+    }
+
+    // Cập nhật tiêu đề
+    document.getElementById('topicName').textContent = topic;
+    document.getElementById('navTopicBadge').textContent = topic;
+    const diffLabels = { easy: 'Dễ', medium: 'Trung bình', hard: 'Khó' };
+    document.getElementById('diffBadge').textContent = diffLabels[difficulty] || 'Trung bình';
+
+    // ===== RENDER PHÒNG ĐỘNG =====
+    const roomsPath = document.getElementById('roomsPath');
+    const totalRooms = rooms.length;
+    let completedCount = 0;
+    let totalScore = 0;
+
+    rooms.forEach((room, i) => {
+      const isBoss    = room.status === 'boss';
+      const isDone    = room.status === 'completed';
+      const isCurrent = room.status === 'current';
+      const isLocked  = room.status === 'locked' || isBoss;
+      if (isDone) { completedCount++; totalScore += room.score; }
+
+      // --- Room card ---
+      const card = document.createElement('div');
+      card.className = 'path-row';
+
+      let badgeExtra = isBoss ? `<span class="room-meta-item badge badge-danger" style="font-size:0.72rem">BOSS</span>` : '';
+      let statusClass = isDone ? 'completed' : isCurrent ? 'current' : 'locked';
+      let checkMark = isDone ? '<span class="room-check">✓</span>' : '';
+      let actionHtml = '';
+
+      if (isDone) {
+        const starsDisplay = '⭐'.repeat(room.stars || 0);
+        actionHtml = `
+          <div class="room-action room-score">
+            <div class="room-score-val">${room.score || 0}</div>
+            <div class="room-score-lbl">điểm ${starsDisplay}</div>
+            <button class="btn btn-ghost btn-sm mt-1" onclick="enterRoom(${i+1})">Xem lại</button>
+          </div>`;
+      } else if (isCurrent) {
+        actionHtml = `<div class="room-action"><button class="btn btn-primary" onclick="enterRoom(${i+1})">Vào phòng →</button></div>`;
+      } else {
+        actionHtml = `<div class="room-action"><button class="btn btn-secondary btn-sm" disabled>🔒 Khoá</button></div>`;
+      }
+
+      card.innerHTML = `
+        <div class="room-card ${statusClass}" onclick="${isCurrent ? 'enterRoom(' + (i+1) + ')' : ''}">
+          <div class="room-number-badge">${room.icon}${checkMark}</div>
+          <div class="room-info">
+            <div class="room-name">Phòng ${i+1} — ${room.name}</div>
+            <p class="room-desc">${room.desc}</p>
+            <div class="room-meta">
+              ${isDone ? `<span class="room-meta-item">⏱️ ${room.time}</span><span class="room-meta-item">✅ ${room.questions}/5 câu đúng</span>` : ''}
+              ${!isDone ? `<span class="room-meta-item">❓ ${room.questions} câu</span><span class="room-meta-item">⏱️ ${room.time}</span>` : ''}
+              ${badgeExtra}
+            </div>
+          </div>
+          ${actionHtml}
+        </div>`;
+      roomsPath.appendChild(card);
+
+      // --- Connector line ---
+      if (i < totalRooms - 1) {
+        const line = document.createElement('div');
+        line.className = 'path-line' + (isDone ? ' done' : '');
+        roomsPath.appendChild(line);
+      }
+    });
+
+    // ===== CẬP NHẬT PROGRESS =====
+    const currentRoomIndex = completedCount + 1;
+    document.querySelector('.progress-circle-text').textContent = `${completedCount}/${totalRooms}`;
+    document.querySelector('.overall-stat-val:nth-child(1)') && (document.querySelectorAll('.overall-stat-val')[0].textContent = completedCount);
+    document.querySelectorAll('.overall-stat-val')[1].textContent = totalRooms - completedCount;
+    document.querySelectorAll('.overall-stat-val')[2].textContent = totalScore;
+    const pct = Math.round(completedCount / totalRooms * 100);
+    document.getElementById('overallBar').style.width = pct + '%';
+    // SVG progress circle (r=34, circumference ≈ 213.6)
+    const circ = 213.6;
+    document.getElementById('progressCircle').style.strokeDashoffset = circ - (circ * pct / 100);
+
+    // ===== CẬP NHẬT NÚT TIẾP TỤC =====
+    const continueBtn = document.getElementById('continueBtn');
+    const currentRoom = rooms.find(r => r.status === 'current');
+    if (currentRoom) {
+      const currentIdx = rooms.indexOf(currentRoom) + 1;
+      continueBtn.textContent = `🚀 Tiếp tục — ${currentRoom.name}`;
+      continueBtn.onclick = () => enterRoom(currentIdx);
+      continueBtn.removeAttribute('href');
+    }
+
+    function enterRoom(roomNum) {
+      sessionStorage.setItem('roomNum', roomNum);
+      window.location.href = 'room.html';
+    }
+  </script>
+  <script type="module" src="js/user-widget.js"></script>
+</body>
+</html>

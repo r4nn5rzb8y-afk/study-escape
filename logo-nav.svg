@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="38" height="38">
+  <!-- Dark navy background circle -->
+  <circle cx="24" cy="24" r="23" fill="#1e2d4a" stroke="#c9a84c" stroke-width="2"/>
+
+  <!-- Open book (top half) -->
+  <g transform="translate(24,19)">
+    <!-- Left page -->
+    <path d="M0,-2 L-11,-7 L-11,5 L0,8 Z" fill="white" stroke="#c9a84c" stroke-width="1.8" stroke-linejoin="round"/>
+    <!-- Right page -->
+    <path d="M0,-2 L11,-7 L11,5 L0,8 Z"  fill="white" stroke="#c9a84c" stroke-width="1.8" stroke-linejoin="round"/>
+    <!-- Gold spine bottom strip -->
+    <path d="M-11,5 L0,8 L11,5 L11,7 L0,10 L-11,7 Z" fill="#c9a84c"/>
+    <!-- Left band -->
+    <rect x="-12" y="-7" width="3" height="14" fill="#c9a84c"/>
+    <!-- Right band -->
+    <rect x="9"   y="-7" width="3" height="14" fill="#c9a84c"/>
+    <!-- Spine divider -->
+    <line x1="0" y1="-2" x2="0" y2="8" stroke="#c9a84c" stroke-width="1.5"/>
+  </g>
+
+  <!-- Key shaft + head -->
+  <g transform="translate(24,30)">
+    <!-- Ring -->
+    <circle cx="0" cy="-6" r="5" fill="none" stroke="#c9a84c" stroke-width="3"/>
+    <circle cx="0" cy="-6" r="2" fill="#1e2d4a"/>
+    <!-- Shaft -->
+    <rect x="-2" y="-1" width="4" height="16" rx="1" fill="#c9a84c"/>
+    <!-- Teeth -->
+    <rect x="2"  y="6"  width="4" height="3"  rx="0.5" fill="#c9a84c"/>
+    <rect x="2"  y="11" width="3" height="3"  rx="0.5" fill="#c9a84c"/>
+  </g>
+</svg>
