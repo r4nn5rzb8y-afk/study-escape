@@ -171,6 +171,40 @@
     .deco-2 { top: 25%; right: 8%; animation-delay: 1.2s; }
     .deco-3 { bottom: 22%; left: 12%; animation-delay: 0.6s; }
     .deco-4 { bottom: 28%; right: 10%; animation-delay: 1.8s; }
+
+    /* ---- Join Room Bar ---- */
+    .join-room-bar {
+      display: flex; align-items: center; gap: 0.6rem;
+      flex-wrap: wrap; justify-content: center;
+      margin-bottom: 3rem;
+    }
+    .join-room-label {
+      font-size: 0.85rem; color: var(--gray); font-weight: 500;
+      white-space: nowrap;
+    }
+    .join-room-input {
+      padding: 0.6rem 1rem;
+      background: var(--navy2);
+      border: 1.5px solid rgba(99,102,241,0.25);
+      border-radius: var(--radius);
+      color: var(--light); font-family: var(--font);
+      font-size: 1rem; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase;
+      width: 130px; text-align: center;
+      outline: none; transition: border-color 0.2s;
+    }
+    .join-room-input:focus { border-color: var(--indigo); }
+    .join-room-input.error { border-color: var(--danger); }
+    .join-room-input::placeholder { letter-spacing: 0.05em; font-weight: 400; }
+    .join-room-error {
+      width: 100%; text-align: center;
+      font-size: 0.8rem; color: var(--danger);
+      margin-top: -0.5rem; display: none;
+    }
+    .join-room-error.visible { display: block; }
+
+    /* ---- Nav create-room button ---- */
+    #navCreateRoomBtn { display: none; }
   </style>
 </head>
 <body>
@@ -188,6 +222,7 @@
     </ul>
     <div style="display:flex;align-items:center;gap:.75rem">
       <a href="auth.html" class="btn btn-secondary btn-sm">👤 Đăng nhập</a>
+      <a href="create.html" class="btn btn-ghost btn-sm" id="navCreateRoomBtn">✏️ Tạo phòng</a>
       <a href="topics.html" class="btn btn-primary btn-sm">Bắt đầu chơi</a>
     </div>
   </nav>
@@ -223,7 +258,19 @@
         </a>
       </div>
 
-      <div class="hero-stats anim-fadeInUp anim-delay-3">
+      <!-- Join Room Bar -->
+      <div class="join-room-bar anim-fadeInUp anim-delay-3">
+        <span class="join-room-label">Có mã phòng?</span>
+        <input
+          type="text" id="joinCodeInput" class="join-room-input"
+          placeholder="XXXXXX" maxlength="6" autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="btn btn-ghost btn-sm" id="joinBtn" disabled>🚀 Tham gia</button>
+        <div class="join-room-error" id="joinError"></div>
+      </div>
+
+      <div class="hero-stats anim-fadeInUp anim-delay-4">
         <div class="stat-item">
           <span class="stat-number">5+</span>
           <span class="stat-label">Chủ đề</span>
@@ -352,6 +399,68 @@
     </div>
   </footer>
 
+  <script type="module">
+    // ─── Imports ─────────────────────────────────────────────────────────────
+    import { onAuthChange }    from './js/auth.js';
+    import { fetchCustomRoom } from './js/custom-room.js';
+
+    // ─── Nút "Tạo phòng" trong nav — hiện khi đã đăng nhập ─────────────────
+    const navCreateBtn = document.getElementById('navCreateRoomBtn');
+    onAuthChange(user => {
+      navCreateBtn.style.display = user ? 'inline-flex' : 'none';
+    });
+
+    // ─── Join Room Bar ───────────────────────────────────────────────────────
+
+    const input    = document.getElementById('joinCodeInput');
+    const joinBtn  = document.getElementById('joinBtn');
+    const joinErr  = document.getElementById('joinError');
+
+    function clearError() {
+      joinErr.textContent = '';
+      joinErr.classList.remove('visible');
+      input.classList.remove('error');
+    }
+
+    input.addEventListener('input', () => {
+      // Uppercase, chỉ giữ ký tự hợp lệ
+      input.value = input.value.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '');
+      clearError();
+      joinBtn.disabled = input.value.length < 6;
+    });
+
+    joinBtn.addEventListener('click', async () => {
+      const code = input.value.trim();
+      if (code.length < 6) return;
+
+      clearError();
+      joinBtn.disabled = true;
+      joinBtn.textContent = '⏳';
+
+      try {
+        const result = await fetchCustomRoom(code);
+
+        if (result.data) {
+          location.href = 'room.html?mode=custom&code=' + code;
+          return;
+        }
+
+        if (result.notFound) {
+          joinErr.textContent = 'Không tìm thấy phòng. Kiểm tra lại mã.';
+        } else {
+          joinErr.textContent = 'Lỗi kết nối. Thử lại sau.';
+        }
+        joinErr.classList.add('visible');
+        input.classList.add('error');
+      } catch (_) {
+        joinErr.textContent = 'Lỗi kết nối. Thử lại sau.';
+        joinErr.classList.add('visible');
+      } finally {
+        joinBtn.disabled = false;
+        joinBtn.textContent = '🚀 Tham gia';
+      }
+    });
+  </script>
   <script type="module" src="js/user-widget.js"></script>
 </body>
 </html>
