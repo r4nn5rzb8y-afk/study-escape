@@ -191,6 +191,90 @@
       background: none; border: none; font-family: var(--font); cursor: pointer;
     }
     .back-link:hover { color: var(--indigo2); }
+
+    /* ── My Rooms section ── */
+    .my-rooms-section { margin-bottom: 1.1rem; }
+    .my-rooms-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: .6rem;
+    }
+    .my-rooms-title {
+      font-size: .72rem; font-weight: 700; color: var(--gray);
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+    .my-rooms-create-link {
+      font-size: .72rem; font-weight: 600; color: var(--indigo2);
+      text-decoration: none; transition: color .2s;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .my-rooms-create-link:hover { color: var(--light); }
+
+    .room-card-item {
+      background: var(--navy3);
+      border: 1px solid rgba(99,102,241,.15);
+      border-radius: 11px; padding: .7rem .8rem;
+      margin-bottom: .4rem;
+      display: flex; align-items: center; gap: .65rem;
+    }
+    .room-card-info { flex: 1; min-width: 0; }
+    .room-card-title {
+      font-size: .82rem; font-weight: 700; color: var(--light);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: .2rem;
+    }
+    .room-card-meta {
+      display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+    }
+    .room-card-code {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: .78rem; font-weight: 800; letter-spacing: .08em;
+      color: var(--indigo2);
+      background: rgba(99,102,241,.12);
+      border: 1px solid rgba(99,102,241,.2);
+      border-radius: 5px; padding: 1px 7px;
+    }
+    .room-card-date {
+      font-size: .68rem; color: var(--gray);
+    }
+    .rooms-empty {
+      font-size: .78rem; color: var(--gray);
+      text-align: center; padding: .75rem .5rem;
+      line-height: 1.6;
+    }
+    .rooms-empty a {
+      color: var(--indigo2); text-decoration: none; font-weight: 600;
+    }
+    .rooms-empty a:hover { text-decoration: underline; }
+    .rooms-error {
+      font-size: .78rem; color: #F87171;
+      text-align: center; padding: .6rem;
+    }
+    .rooms-spinner {
+      display: flex; align-items: center; justify-content: center;
+      gap: .4rem; padding: .6rem;
+      font-size: .78rem; color: var(--gray);
+    }
+    .rooms-spinner::before {
+      content: '';
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(99,102,241,.3);
+      border-top-color: var(--indigo2);
+      animation: spin .65s linear infinite; flex-shrink: 0;
+    }
+
+    /* ── Delete button on room card ── */
+    .btn-room-delete {
+      flex-shrink: 0;
+      background: none; border: 1px solid rgba(239,68,68,.25);
+      border-radius: 7px; padding: 4px 9px;
+      font-size: .72rem; font-weight: 600; color: var(--danger);
+      cursor: pointer; font-family: var(--font);
+      transition: background .15s, border-color .15s;
+      line-height: 1.4;
+    }
+    .btn-room-delete:hover  { background: rgba(239,68,68,.1); border-color: var(--danger); }
+    .btn-room-delete:active { background: rgba(239,68,68,.18); }
+    .btn-room-delete:disabled { opacity: .4; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -264,6 +348,17 @@
           </div>
         </div>
 
+        <!-- My Rooms -->
+        <div class="my-rooms-section">
+          <div class="my-rooms-header">
+            <div class="my-rooms-title">✏️ Phòng tôi đã tạo</div>
+            <a href="create.html" class="my-rooms-create-link">＋ Tạo mới</a>
+          </div>
+          <div id="myRoomsList">
+            <div class="rooms-spinner">Đang tải...</div>
+          </div>
+        </div>
+
         <!-- Actions -->
         <div class="acct-actions">
           <button class="btn-go primary"   onclick="goPlay()">🚀 Bắt đầu chơi</button>
@@ -289,7 +384,8 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
-  getFirestore, doc, setDoc, collection, getDocs, serverTimestamp
+  getFirestore, doc, setDoc, collection, getDocs, serverTimestamp,
+  query, orderBy, limit, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ── Firebase config — identical to js/auth.js ─────────────────────────────
@@ -297,7 +393,7 @@ const firebaseConfig = {
   apiKey:            "AIzaSyAsjVyopkrf_xn2w-2HllGNLiYPoDC_k7I",
   authDomain:        "test-91b93.firebaseapp.com",
   projectId:         "test-91b93",
-  storageBucket:     "test-91b93.appspot.com",
+  storageBucket:     "test-91b93.firebasestorage.app",
   messagingSenderId: "532268191245",
   appId:             "1:532268191245:web:78faa3efab940574b34f44"
 };
@@ -354,6 +450,7 @@ onAuthStateChanged(auth, async user => {
     showLoggedIn(user);
     await saveUserProfile(user);
     await loadProgress(user.uid);
+    loadMyRooms(user.uid);   // không await — load song song, không block UI
   } else {
     showSignIn();
   }
@@ -405,10 +502,103 @@ async function loadProgress(uid) {
   }
 }
 
+// ── Firestore: load my created rooms ─────────────────────────────────────
+async function loadMyRooms(uid) {
+  const listEl = document.getElementById('myRoomsList');
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'createdRooms'),
+      orderBy('createdAt', 'desc'),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      listEl.innerHTML = `
+        <div class="rooms-empty">
+          Bạn chưa tạo phòng nào.<br/>
+          <a href="create.html">Tạo phòng đầu tiên →</a>
+        </div>`;
+      return;
+    }
+    listEl.innerHTML = '';
+    snap.forEach(d => {
+      const r = d.data();
+      const roomCode = r.roomCode || '';
+      const dateStr = r.createdAt?.toDate
+        ? r.createdAt.toDate().toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' })
+        : '—';
+
+      const card = document.createElement('div');
+      card.className = 'room-card-item';
+
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'room-card-info';
+      infoDiv.innerHTML = `
+        <div class="room-card-title">${r.title || 'Phòng không tên'}</div>
+        <div class="room-card-meta">
+          <span class="room-card-code">${roomCode || '——'}</span>
+          <span class="room-card-date">${dateStr}</span>
+        </div>`;
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn-room-delete';
+      delBtn.textContent = '🗑️ Xóa';
+      delBtn.addEventListener('click', () => deleteRoom(uid, roomCode, card, listEl));
+
+      card.appendChild(infoDiv);
+      card.appendChild(delBtn);
+      listEl.appendChild(card);
+    });
+  } catch (e) {
+    listEl.innerHTML = `<div class="rooms-error">Không thể tải danh sách phòng.</div>`;
+    console.error('loadMyRooms:', e.message);
+  }
+}
+
+// ── Firestore: delete a custom room ──────────────────────────────────────
+// Xóa đồng thời customRooms/{roomCode} và users/{uid}/createdRooms/{roomCode}
+// bằng writeBatch (atomic). Dùng db instance của auth.html — không import auth.js
+// để tránh duplicate Firebase app.
+async function deleteRoom(uid, roomCode, cardEl, listEl) {
+  if (!confirm('Xóa phòng này? Mã phòng sẽ hết hiệu lực.')) return;
+
+  const delBtn = cardEl.querySelector('.btn-room-delete');
+  if (delBtn) delBtn.disabled = true;
+
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'customRooms', roomCode));
+    batch.delete(doc(db, 'users', uid, 'createdRooms', roomCode));
+    await batch.commit();
+
+    cardEl.remove();
+
+    // Nếu danh sách trống sau khi xóa → hiện empty state
+    if (listEl && listEl.querySelectorAll('.room-card-item').length === 0) {
+      listEl.innerHTML = `
+        <div class="rooms-empty">
+          Bạn chưa tạo phòng nào.<br/>
+          <a href="create.html">Tạo phòng đầu tiên →</a>
+        </div>`;
+    }
+  } catch (e) {
+    if (delBtn) delBtn.disabled = false;
+    if (e.code === 'permission-denied') {
+      alert('Bạn không có quyền xóa phòng này.');
+    } else {
+      alert('Xóa thất bại. Thử lại sau.');
+    }
+    console.error('deleteRoom:', e.message);
+  }
+}
+
 // ── UI: show sign-in form ─────────────────────────────────────────────────
 function showSignIn() {
   document.getElementById('signinPanel').style.display   = '';
   document.getElementById('loggedInPanel').classList.remove('active');
+  // Reset my rooms list so it shows spinner on next login
+  document.getElementById('myRoomsList').innerHTML =
+    '<div class="rooms-spinner">Đang tải...</div>';
   // Clear sessionStorage auth keys
   ['userUID','userName','userEmail','userPhoto'].forEach(k => sessionStorage.removeItem(k));
 }
