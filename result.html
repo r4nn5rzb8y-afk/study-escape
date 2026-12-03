@@ -377,9 +377,18 @@
     const stars   = parseInt(params.get('stars')   || sessionStorage.getItem('lastStars') || '4');
     const timeout = params.get('timeout') === '1';
 
+    // ── Custom Room state (ghi bởi room.html trước khi redirect) ───────────
+    const isCustomRoom    = sessionStorage.getItem('isCustomRoom') === '1';
+    const customRoomTitle = sessionStorage.getItem('customRoomTitle') || '';
+    const customRoomCode  = sessionStorage.getItem('customRoomCode')  || '';
+
     // Topic
     const topic = sessionStorage.getItem('topic') || 'Toán học';
-    document.getElementById('courseTopicName').textContent = topic;
+    // Custom Room: hiển thị tên phòng thay tên môn.
+    // courseTopicName nằm bên trong .course-progress — dùng riêng trước khi
+    // ẩn phần dots bên dưới, để tên vẫn hiển thị cho Custom Room.
+    document.getElementById('courseTopicName').textContent =
+      isCustomRoom ? (customRoomTitle || 'Phòng tùy chỉnh') : topic;
 
     // ===== Tên phòng theo môn (khớp với map.html) =====
     const ROOM_NAMES_RESULT = {
@@ -393,36 +402,45 @@
     const roomNamesArr = ROOM_NAMES_RESULT[topic] || ROOM_NAMES_RESULT["Toán học"];
     const totalRooms = roomNamesArr.length;
 
-    // ===== Render dots tiến độ phòng động =====
-    const roomsDotsEl = document.querySelector('.rooms-dots');
-    if (roomsDotsEl) {
-      roomsDotsEl.innerHTML = '';
-      roomNamesArr.forEach((name, i) => {
-        const rn = i + 1;
-        let cls = rn < roomNum ? 'done' : rn === roomNum ? 'current' : 'locked';
-        let txt = rn < roomNum ? '✓' : rn === roomNum ? '★' : (rn === totalRooms ? '👑' : rn);
-        const dot = document.createElement('div');
-        dot.className = `room-dot ${cls}`;
-        dot.setAttribute('data-tooltip', `Phòng ${rn} — ${name}`);
-        dot.textContent = txt;
-        roomsDotsEl.appendChild(dot);
-        if (i < totalRooms - 1) {
-          const arrow = document.createElement('span');
-          arrow.className = 'room-dot-arrow';
-          arrow.textContent = '→';
-          roomsDotsEl.appendChild(arrow);
-        }
-      });
-    }
+    // ===== Render dots tiến độ phòng động (chỉ cho phòng thường) =====
+    if (isCustomRoom) {
+      // Custom Room: ẩn phần dots + thanh tiến độ — không liên quan đến môn học.
+      // .course-progress-title vẫn hiển thị (đã được đổi tên phòng ở trên).
+      const dotsEl = document.querySelector('.rooms-dots');
+      if (dotsEl) dotsEl.style.display = 'none';
+      const progressRow = document.querySelector('.course-progress .mt-2');
+      if (progressRow) progressRow.style.display = 'none';
+    } else {
+      const roomsDotsEl = document.querySelector('.rooms-dots');
+      if (roomsDotsEl) {
+        roomsDotsEl.innerHTML = '';
+        roomNamesArr.forEach((name, i) => {
+          const rn = i + 1;
+          let cls = rn < roomNum ? 'done' : rn === roomNum ? 'current' : 'locked';
+          let txt = rn < roomNum ? '✓' : rn === roomNum ? '★' : (rn === totalRooms ? '👑' : rn);
+          const dot = document.createElement('div');
+          dot.className = `room-dot ${cls}`;
+          dot.setAttribute('data-tooltip', `Phòng ${rn} — ${name}`);
+          dot.textContent = txt;
+          roomsDotsEl.appendChild(dot);
+          if (i < totalRooms - 1) {
+            const arrow = document.createElement('span');
+            arrow.className = 'room-dot-arrow';
+            arrow.textContent = '→';
+            roomsDotsEl.appendChild(arrow);
+          }
+        });
+      }
 
-    // Tiến độ tổng thể
-    const progressPct = Math.round(roomNum / totalRooms * 100);
-    document.querySelector('.rooms-dots').parentElement
-      .querySelectorAll('span')[1] && null; // no-op
-    const progLabel = document.querySelector('.hud-progress-label span:last-child');
-    if (progLabel) progLabel.textContent = progressPct + '%';
-    const progBar = document.querySelector('.course-progress .progress-bar-fill');
-    if (progBar) progBar.style.width = progressPct + '%';
+      // Tiến độ tổng thể
+      const progressPct = Math.round(roomNum / totalRooms * 100);
+      document.querySelector('.rooms-dots').parentElement
+        .querySelectorAll('span')[1] && null; // no-op
+      const progLabel = document.querySelector('.hud-progress-label span:last-child');
+      if (progLabel) progLabel.textContent = progressPct + '%';
+      const progBar = document.querySelector('.course-progress .progress-bar-fill');
+      if (progBar) progBar.style.width = progressPct + '%';
+    }
 
     // ===== Render phần Ôn lại kiến thức từ session =====
     const knowledgeList = document.getElementById('knowledgeList');
@@ -503,29 +521,53 @@
     const nextRoom = roomNum + 1;
 
     // Lưu progress phòng này vào localStorage (để map.html đọc)
-    const progressKey = `progress_${topic}`;
-    const existingProgress = JSON.parse(localStorage.getItem(progressKey) || '{}');
-    existingProgress[roomNum] = {
-      completed: true,
-      score: score,
-      stars: stars,
-      correct: correct,
-      total: total
-    };
-    localStorage.setItem(progressKey, JSON.stringify(existingProgress));
+    // Custom Room: bỏ qua — không ghi đè tiến độ phòng học thường.
+    if (!isCustomRoom) {
+      const progressKey = `progress_${topic}`;
+      const existingProgress = JSON.parse(localStorage.getItem(progressKey) || '{}');
+      existingProgress[roomNum] = {
+        completed: true,
+        score: score,
+        stars: stars,
+        correct: correct,
+        total: total
+      };
+      localStorage.setItem(progressKey, JSON.stringify(existingProgress));
+    }
 
-    // Ẩn nút Phòng tiếp theo nếu đã hết phòng
-    if (nextRoom > maxRooms) {
+    if (isCustomRoom) {
+      // Custom Room: đổi nút điều hướng — không dùng bản đồ hay phòng tiếp theo.
+      const mapBtn = document.querySelector('.result-actions a[href="map.html"]');
+      if (mapBtn) mapBtn.style.display = 'none';
+
       const nb = document.getElementById('nextRoomBtn');
-      if (nb) { nb.textContent = '🏆 Hoàn thành khoá học!'; nb.onclick = () => { window.location.href = 'map.html'; }; }
+      if (nb) {
+        nb.textContent = '🏠 Về trang chủ';
+        nb.onclick = () => { window.location.href = 'index.html'; };
+      }
+    } else {
+      // Phòng thường: ẩn nút Phòng tiếp theo nếu đã hết phòng
+      if (nextRoom > maxRooms) {
+        const nb = document.getElementById('nextRoomBtn');
+        if (nb) { nb.textContent = '🏆 Hoàn thành khoá học!'; nb.onclick = () => { window.location.href = 'map.html'; }; }
+      }
     }
 
     function replayRoom() {
-      sessionStorage.setItem('roomNum', roomNum);
-      window.location.href = 'room.html';
+      if (isCustomRoom) {
+        // Custom Room: quay lại đúng phòng qua URL param.
+        // Nếu thiếu code (không nên xảy ra), fallback về trang chủ thay vì
+        // tạo URL sai "room.html?mode=custom&code=".
+        if (!customRoomCode) { window.location.href = 'index.html'; return; }
+        window.location.href = 'room.html?mode=custom&code=' + customRoomCode;
+      } else {
+        sessionStorage.setItem('roomNum', roomNum);
+        window.location.href = 'room.html';
+      }
     }
 
     function goNextRoom() {
+      if (isCustomRoom) { window.location.href = 'index.html'; return; }
       if (nextRoom > maxRooms) { window.location.href = 'map.html'; return; }
       sessionStorage.setItem('roomNum', nextRoom);
       window.location.href = 'room.html';

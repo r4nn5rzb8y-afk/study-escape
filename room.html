@@ -939,7 +939,32 @@
 <!-- User widget -->
 <script type="module" src="js/user-widget.js"></script>
 
+<div id="customLoadingOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:#0d0816;align-items:center;justify-content:center;flex-direction:column;gap:1rem;font-family:var(--font);color:var(--light);">
+  <div style="font-size:2rem">⏳</div>
+  <div style="font-size:1rem;font-weight:700">Đang tải phòng...</div>
+</div>
+
 <script>
+// ── Custom Room bootstrap ──────────────────────────────────────────────────
+let __CUSTOM_ROOM__ = null;
+function showLoadError(msg) {
+  document.body.innerHTML = `<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0d0816;color:#f8fafc;font-family:sans-serif;gap:1rem;padding:2rem;text-align:center"><div style="font-size:2rem">⚠️</div><div style="font-size:1.1rem;max-width:400px">${msg}</div><a href="index.html" style="margin-top:1rem;padding:.6rem 1.4rem;background:#6366f1;color:#fff;border-radius:8px;text-decoration:none">← Quay lại</a></div>`;
+}
+(async function() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'custom') {
+    const overlay = document.getElementById('customLoadingOverlay');
+    if (overlay) overlay.style.display = 'flex';
+    const code = params.get('code') || '';
+    if (!code) { showLoadError('Mã phòng không hợp lệ.'); return; }
+    const { fetchCustomRoom } = await import('./js/custom-room.js');
+    const result = await fetchCustomRoom(code);
+    if (result.notFound) { showLoadError('Không tìm thấy phòng. Mã phòng có thể không tồn tại hoặc đã bị xóa.'); return; }
+    if (result.error)    { showLoadError('Không thể tải phòng. Kiểm tra kết nối mạng và thử lại.'); return; }
+    __CUSTOM_ROOM__ = result.data;
+  }
+  _initGame();
+})();
 // ═══════════════════════════════════════════════════════
 // DATA
 // ═══════════════════════════════════════════════════════
@@ -1082,6 +1107,7 @@ const ROOM_ICONS_MAP = {
 };
 
 // ─── SESSION + chọn data theo phòng ─────────────────────────────────────
+function _initGame() {
 const topic   = sessionStorage.getItem('topic')      || 'Toán học';
 const roomNum = parseInt(sessionStorage.getItem('roomNum') || '1');
 const diff    = sessionStorage.getItem('difficulty') || 'medium';
@@ -1091,12 +1117,14 @@ const isRoom2 = roomNum === 2 && (topic === 'Toán học' || topic === 'Vật l�
 function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
 
 // Chọn bộ câu hỏi đúng theo phòng
-const allQ    = isRoom2 ? (QB_ROOM2[topic] || QB[topic] || QB["Toán học"])
+const allQ    = __CUSTOM_ROOM__ ? __CUSTOM_ROOM__.questions
+              : isRoom2 ? (QB_ROOM2[topic] || QB[topic] || QB["Toán học"])
                         : (QB[topic]       || QB["Toán học"]);
 const QS      = shuffle(allQ).slice(0, 5);
 
 // Chọn clues, board text, lock names đúng theo phòng
-const CLUES   = isRoom2 ? (CLUES_BANK_ROOM2[topic] || CLUES_BANK[topic] || [])
+const CLUES   = __CUSTOM_ROOM__ ? []
+              : isRoom2 ? (CLUES_BANK_ROOM2[topic] || CLUES_BANK[topic] || [])
                         : (CLUES_BANK[topic] || []);
 const _boardSrc = isRoom2 ? BOARD_TXT_ROOM2 : BOARD_TXT;
 const _lockSrc  = isRoom2 ? LOCK_NAMES_ROOM2 : LOCK_NAMES;
@@ -1114,8 +1142,12 @@ let G = {
   stars:5, activeLock:-1, solved:new Set(),
   selAns:null, answered:false,
   code:[], usedClueQ:new Set(), log:[], timer:null,
-  timeLeft:({easy:900,medium:600,hard:420}[diff]||600),
+  timeLeft: __CUSTOM_ROOM__ ? __CUSTOM_ROOM__.timeLimit : ({easy:900,medium:600,hard:420}[diff]||600),
 };
+// _initTime: snapshot thời gian lúc bắt đầu — không thay đổi theo tick()
+// Dùng trong openDoor() và autoEnd() để tính timeUsed chính xác cho cả
+// phòng thường (diff-based) và phòng custom (timeLimit từ Firestore).
+const _initTime = G.timeLeft;
 
 // ═══════════════════════════════════════════════════════
 // INIT
@@ -1171,6 +1203,42 @@ let G = {
   updateTimer();
   G.timer = setInterval(tick, 1000);
 })();
+
+// ── Custom Room: override title, ẩn clues, ghi sessionStorage ─────────────
+if (__CUSTOM_ROOM__) {
+  const navRoom = document.getElementById('navRoom');
+  if (navRoom) navRoom.textContent = `🎮 ${__CUSTOM_ROOM__.title}`;
+  const roomTitle = document.getElementById('roomTitle');
+  if (roomTitle) roomTitle.textContent = `🎮 ${__CUSTOM_ROOM__.title}`;
+  ['svgClue0','svgClue1'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  sessionStorage.setItem('isCustomRoom', '1');
+  sessionStorage.setItem('customRoomTitle', __CUSTOM_ROOM__.title);
+  sessionStorage.setItem('customRoomCode',  __CUSTOM_ROOM__.roomCode);
+} else {
+  sessionStorage.removeItem('isCustomRoom');
+  sessionStorage.removeItem('customRoomTitle');
+  sessionStorage.removeItem('customRoomCode');
+}
+// ── Xóa loading overlay ────────────────────────────────────────────────────
+const _ol = document.getElementById('customLoadingOverlay');
+if (_ol) _ol.style.display = 'none';
+
+// ── Expose inline onclick handlers lên window ─────────────────────────────
+window.openExit    = openExit;
+window.closeExit   = closeExit;
+window.kp          = kp;
+window.kpDel       = kpDel;
+window.kpClr       = kpClr;
+window.submitCode  = submitCode;
+window.closeReveal = closeReveal;
+window.closeClue   = closeClue;
+window.doUseClue   = doUseClue;
+window.pickAns     = pickAns;
+window.confirmAns  = confirmAns;
+window.closeQ      = closeQ;
 
 // ═══════════════════════════════════════════════════════
 // TIMER
@@ -2156,8 +2224,7 @@ function submitCode(){
 // ═══════════════════════════════════════════════════════
 function openDoor(){
   const ov=document.getElementById('doorOv');
-  const initTime=({easy:900,medium:600,hard:420}[diff]||600);
-  const timeUsed=initTime-G.timeLeft;
+  const timeUsed=_initTime-G.timeLeft;
   const correct=G.log.filter(a=>a.isCorrect).length;
 
   // Stars
@@ -2191,10 +2258,19 @@ function openDoor(){
   const uid = sessionStorage.getItem('userUID');
   if(uid && uid !== 'guest'){
     import('./js/auth.js').then(m=>{
-      m.saveProgress(uid, topic, roomNum, {
-        score: correct*200 + G.stars*60,
-        correct, total:5, stars:G.stars, timeUsed
-      }).catch(()=>{});
+      if(__CUSTOM_ROOM__){
+        // Custom Room: lưu dưới key riêng để không ghi đè tiến độ phòng thường
+        // Path: users/{uid}/progress/__custom___room{roomCode}
+        m.saveProgress(uid, '__custom__', __CUSTOM_ROOM__.roomCode, {
+          score: correct*200 + G.stars*60,
+          correct, total:5, stars:G.stars, timeUsed
+        }).catch(()=>{});
+      } else {
+        m.saveProgress(uid, topic, roomNum, {
+          score: correct*200 + G.stars*60,
+          correct, total:5, stars:G.stars, timeUsed
+        }).catch(()=>{});
+      }
     }).catch(()=>{});
   }
 
@@ -2205,9 +2281,9 @@ function openDoor(){
 
 function autoEnd(){
   sessionStorage.setItem('lastAnswered', JSON.stringify(G.log));
+  sessionStorage.setItem('lastStars',    G.stars);
   const correct=G.log.filter(a=>a.isCorrect).length;
-  const initTime=({easy:900,medium:600,hard:420}[diff]||600);
-  window.location.href=`result.html?score=${correct*200+G.stars*60}&correct=${correct}&total=5&time=${initTime}&stars=${G.stars}&timeout=1`;
+  window.location.href=`result.html?score=${correct*200+G.stars*60}&correct=${correct}&total=5&time=${_initTime}&stars=${G.stars}&timeout=1`;
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2271,6 +2347,7 @@ setInterval(()=>{
     }
   }
 }, 1200);
+} // end _initGame
 </script>
 </body>
 </html>
