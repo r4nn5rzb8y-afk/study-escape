@@ -20,10 +20,11 @@ export const FIREBASE_CONFIG = {
   appId:             "1:532268191245:web:78faa3efab940574b34f44"
 };
 
-import { initializeApp }                         from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { initializeApp, getApp }                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
                                                   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, serverTimestamp,
+         writeBatch, query, orderBy, limit }
                                                   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // Init
@@ -115,5 +116,39 @@ export async function getUserProfile(uid) {
 
 // ─── HELPER: get current user ───────────────────────────────────────────────
 export function getCurrentUser() {
-  return auth.currentUser;
+  return getAuth(getApp()).currentUser;
+}
+
+// ─── LOAD MY ROOMS ──────────────────────────────────────────────────────────
+/**
+ * Tải danh sách phòng custom mà người dùng đã tạo.
+ * Trả về tối đa 20 phòng gần nhất (giới hạn hiển thị, không phải giới hạn tạo phòng).
+ * @param {string} uid — Firebase user ID
+ * @returns {Array} Mảng object { roomCode, title, createdAt }, sắp xếp theo createdAt giảm dần.
+ *                  Trả về [] nếu chưa có phòng nào.
+ * @throws Lỗi Firestore nếu query thất bại (permission-denied, network...) — caller tự xử lý.
+ */
+export async function loadMyRooms(uid) {
+  const q = query(
+    collection(db, "users", uid, "createdRooms"),
+    orderBy("createdAt", "desc"),
+    limit(20)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => d.data());
+}
+
+// ─── DELETE CUSTOM ROOM ─────────────────────────────────────────────────────
+/**
+ * Xóa đồng thời document phòng và index phòng theo chủ sở hữu.
+ * Dùng writeBatch để đảm bảo atomic — nếu một trong hai thất bại, cả hai được giữ nguyên.
+ * @param {string} uid      — Firebase user ID (phải là chủ phòng)
+ * @param {string} roomCode — Mã phòng 6 ký tự
+ * @throws Lỗi Firestore nếu commit thất bại (permission-denied, network...) — caller tự xử lý.
+ */
+export async function deleteCustomRoom(uid, roomCode) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "customRooms", roomCode));
+  batch.delete(doc(db, "users", uid, "createdRooms", roomCode));
+  await batch.commit();
 }
