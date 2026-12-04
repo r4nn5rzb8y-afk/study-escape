@@ -17,8 +17,96 @@
     }
     .page-desc { color: var(--gray); font-size: 1rem; max-width: 520px; margin: 0 auto; }
 
-    /* ---- Form layout ---- */
-    .create-form { max-width: 740px; margin: 0 auto 4rem; }
+    /* ---- Form layout (2 cột desktop: form + preview) ---- */
+    .create-layout {
+      max-width: 740px;
+      margin: 0 auto 4rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+    .create-form { margin: 0; max-width: none; }
+    @media (min-width: 1024px) {
+      .create-layout {
+        max-width: 1080px;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        align-items: start;
+      }
+    }
+
+    /* ---- Preview card (desktop, cột phải) ---- */
+    .preview-card {
+      position: sticky; top: 84px;
+      background: var(--navy2);
+      border: 1.5px solid rgba(99,102,241,0.15);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      display: none;
+    }
+    @media (min-width: 1024px) { .preview-card { display: block; } }
+    .preview-title {
+      font-size: 1.05rem; font-weight: 800; line-height: 1.35;
+      margin-bottom: 0.35rem;
+      word-break: break-word;
+    }
+    .preview-desc {
+      font-size: 0.8rem; color: var(--gray);
+      line-height: 1.55; margin-bottom: 0.9rem;
+      word-break: break-word;
+    }
+    .preview-desc.empty { font-style: italic; }
+    .preview-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.78rem; color: var(--gray2); font-weight: 600;
+      background: rgba(99,102,241,0.07);
+      border-radius: var(--radius);
+      padding: 0.5rem 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .preview-pips {
+      display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 0.6rem;
+    }
+    .preview-pip {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--navy3); border: 1.5px solid rgba(99,102,241,0.15);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700; color: var(--gray);
+      transition: all var(--transition);
+    }
+    .preview-pip.done {
+      background: rgba(34,197,94,0.15);
+      border-color: rgba(34,197,94,0.5);
+      color: var(--success);
+    }
+    .preview-note {
+      font-size: 0.7rem; color: var(--gray);
+      text-align: center; line-height: 1.5;
+    }
+
+    /* ---- Progress bar ---- */
+    .form-progress { margin: 1.5rem 0 1rem; }
+    .form-progress-label {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 0.82rem; font-weight: 600; color: var(--gray2);
+      margin-bottom: 0.45rem;
+    }
+    .form-progress-label .count { color: var(--indigo2); font-weight: 800; }
+
+    /* ---- Accordion ---- */
+    .question-block-header {
+      cursor: pointer; user-select: none;
+    }
+    .question-block-header .header-right {
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .chevron {
+      font-size: 0.9rem; color: var(--gray);
+      transition: transform 0.2s ease;
+    }
+    .question-block.collapsed .chevron { transform: rotate(-90deg); }
+    .question-block.collapsed { border-color: rgba(99,102,241,0.1); }
+    .question-block-body { }
+    .question-block.collapsed .question-block-body { display: none; }
 
     .section-heading {
       font-size: 1.1rem; font-weight: 700;
@@ -257,7 +345,8 @@
         <p class="page-desc">Soạn 5 câu hỏi trắc nghiệm, xuất bản và chia sẻ mã phòng cho bạn bè.</p>
       </div>
 
-      <!-- Form -->
+      <!-- Form + Preview layout -->
+      <div class="create-layout">
       <form class="create-form" id="createForm" novalidate>
 
         <!-- ===== Section 1 — Thông tin phòng ===== -->
@@ -313,6 +402,17 @@
         <!-- Error banner -->
         <div id="errorBanner" role="alert"></div>
 
+        <!-- Progress bar -->
+        <div class="form-progress">
+          <div class="form-progress-label">
+            <span>Tiến độ hoàn chỉnh</span>
+            <span class="count" id="progressText">0/5 câu</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+          </div>
+        </div>
+
         <!-- Publish button -->
         <div class="publish-wrap">
           <button type="button" id="publishBtn" class="btn btn-primary btn-lg" disabled>
@@ -321,6 +421,25 @@
         </div>
 
       </form>
+
+      <!-- Preview card (desktop only) -->
+      <aside class="preview-card" id="previewCard">
+        <div class="preview-title" id="previewTitle">Phòng Escape Room</div>
+        <div class="preview-desc empty" id="previewDesc">Chưa có mô tả</div>
+        <div class="preview-meta">
+          <span>⏱ <span id="previewTime">10 phút</span></span>
+          <span>✅ <span id="previewCount">0/5 câu hoàn chỉnh</span></span>
+        </div>
+        <div class="preview-pips" id="previewPips">
+          <div class="preview-pip">1</div>
+          <div class="preview-pip">2</div>
+          <div class="preview-pip">3</div>
+          <div class="preview-pip">4</div>
+          <div class="preview-pip">5</div>
+        </div>
+        <div class="preview-note">👁 Xem trước phòng — cập nhật theo form bên trái</div>
+      </aside>
+      </div><!-- /create-layout -->
 
     </div>
   </main>
@@ -360,10 +479,14 @@
     for (let i = 1; i <= TOTAL_Q; i++) {
       container.insertAdjacentHTML('beforeend', `
         <div class="question-block" id="qblock${i}">
-          <div class="question-block-header">
+          <div class="question-block-header" id="qblock${i}header" title="Nhấn để thu gọn / mở rộng">
             <span class="question-number">🔒 Câu hỏi ${i}</span>
-            <span class="question-complete-badge">✓ Hoàn chỉnh</span>
+            <span class="header-right">
+              <span class="question-complete-badge">✓ Hoàn chỉnh</span>
+              <span class="chevron" aria-hidden="true">▾</span>
+            </span>
           </div>
+          <div class="question-block-body" id="qblock${i}body">
 
           <!-- Nội dung câu hỏi -->
           <div class="field-group">
@@ -427,9 +550,17 @@
               ></textarea>
             </div>
           </div>
+          </div><!-- /question-block-body -->
 
         </div>
       `);
+    }
+
+    // Gắn accordion: click header → thu gọn/mở rộng khối
+    for (let i = 1; i <= TOTAL_Q; i++) {
+      document.getElementById(`qblock${i}header`).addEventListener('click', () => {
+        document.getElementById(`qblock${i}`).classList.toggle('collapsed');
+      });
     }
 
     // ─── Toggle giải thích ───────────────────────────────────────────────────
@@ -552,7 +683,51 @@
       return answered;
     }
 
-    // ─── Live update: enable/disable publish btn + complete badge ────────────
+    // ─── Đếm số câu hoàn chỉnh ────────────────────────────────────────────────
+    function countCompleted() {
+      let n = 0;
+      for (let i = 1; i <= TOTAL_Q; i++) {
+        if (isQuestionComplete(i)) n++;
+      }
+      return n;
+    }
+
+    // ─── Preview card: cập nhật realtime theo form ──────────────────────────
+    function updatePreview() {
+      const t = document.getElementById('roomTitle').value.trim();
+      document.getElementById('previewTitle').textContent = t || 'Phòng Escape Room';
+
+      const d = document.getElementById('roomDesc').value.trim();
+      const dEl = document.getElementById('previewDesc');
+      dEl.textContent = d || 'Chưa có mô tả';
+      dEl.classList.toggle('empty', !d);
+
+      const timeMap = { '420': '7 phút', '600': '10 phút', '900': '15 phút' };
+      document.getElementById('previewTime').textContent =
+        timeMap[document.getElementById('roomTime').value] || '10 phút';
+
+      const done = countCompleted();
+      document.getElementById('previewCount').textContent = done + '/5 câu hoàn chỉnh';
+      document.querySelectorAll('#previewPips .preview-pip').forEach((p, idx) => {
+        p.classList.toggle('done', idx < done);
+      });
+    }
+
+    // ─── Progress bar: X/5 câu hoàn chỉnh ────────────────────────────────────
+    function updateProgressBar() {
+      const done = countCompleted();
+      document.getElementById('progressText').textContent = done + '/5 câu';
+      document.getElementById('progressFill').style.width = Math.round(done / 5 * 100) + '%';
+    }
+
+    // ─── Mở rộng tất cả khối câu hỏi (dùng khi validate với highlight) ───────
+    function expandAllBlocks() {
+      for (let i = 1; i <= TOTAL_Q; i++) {
+        document.getElementById(`qblock${i}`).classList.remove('collapsed');
+      }
+    }
+
+    // ─── Live update: badge, publish btn, preview, progress ──────────────────
     function onAnyChange() {
       for (let i = 1; i <= TOTAL_Q; i++) {
         const block = document.getElementById(`qblock${i}`);
@@ -564,6 +739,8 @@
       }
       const publishBtn = document.getElementById('publishBtn');
       publishBtn.disabled = !validateForm(false);
+      updatePreview();
+      updateProgressBar();
     }
 
     // Clear error highlight on correction
@@ -582,6 +759,9 @@
     // Attach listeners to all inputs/textareas/selects/radios
     document.getElementById('createForm').addEventListener('input',  onInputClearError);
     document.getElementById('createForm').addEventListener('change', onAnyChange);
+
+    // Khởi tạo preview + progress bar ngay khi trang load
+    onAnyChange();
 
     // ─── Collect form data ───────────────────────────────────────────────────
     function collectFormData() {
@@ -651,6 +831,9 @@
     // ─── publishRoom ─────────────────────────────────────────────────────────
     async function publishRoom() {
       hideError();
+
+      // Mở rộng tất cả khối đang thu gọn để highlight lỗi hiển thị đúng
+      expandAllBlocks();
 
       // 1. Validate với highlight
       if (!validateForm(true)) return;
