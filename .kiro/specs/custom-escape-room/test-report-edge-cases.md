@@ -1,7 +1,7 @@
 # Test Report — TASK-14: Edge Cases
 
 Tính năng: Custom Escape Room
-Trạng thái: Hoàn tất kiểm thử edge cases (T1–T11); xem T3 và T5 để biết gap và giới hạn.
+Trạng thái: Hoàn tất kiểm thử edge cases (T1–T11); xem T3 để biết GAP-01.
 
 ---
 
@@ -76,30 +76,25 @@ Trạng thái: Hoàn tất kiểm thử edge cases (T1–T11); xem T3 và T5 đ�
 
 ---
 
-### T5 — Danh sách tối đa 20 phòng mới nhất — VERIFIED BY CODE REVIEW
+### T5 — Danh sách tối đa 20 phòng mới nhất — PASS
 
 **Nhóm:** Danh sách phòng
 
-**Trạng thái: Chưa kiểm thử thực tế với 21+ phòng.**
+**Thao tác:**
+1. Tài khoản kiểm thử đã có 8 phòng cũ trong `users/{uid}/createdRooms` (bao gồm phòng TASK-13).
+2. Tạo thêm 13 phòng mới đặt tên `TEST-T5-01` đến `TEST-T5-13` qua `create.html`.
+3. Tổng Firestore: 21 documents trong `users/{uid}/createdRooms` (xác nhận qua Firebase Console).
+4. Mở `auth.html`, quan sát section "Phòng tôi đã tạo".
 
-**Kết quả code review:**
+**Kết quả:**
+- Giao diện hiển thị đúng **20 card** — không nhiều hơn, không ít hơn.
+- Danh sách gồm: 13 phòng `TEST-T5-*` (mới nhất) và 7 phòng cũ tiếp theo theo thứ tự `createdAt` giảm dần.
+- Phòng cũ có mã `X8CHDU` (phòng có `createdAt` nhỏ nhất trong 21) **không xuất hiện** trong UI.
+- Firebase Console: document `X8CHDU` vẫn còn trong `users/{uid}/createdRooms` — không bị xóa, chỉ nằm ngoài giới hạn truy vấn.
 
-Cả hai nơi triển khai đều có query đúng spec:
-
-- `js/auth.js` dòng 133–135:
-  ```js
-  collection(db, "users", uid, "createdRooms"),
-  orderBy("createdAt", "desc"),
-  limit(20)
-  ```
-- `auth.html` dòng 509–512: query tương tự, sử dụng Firebase `db` được khởi tạo riêng trong trang (`auth.html` có `initializeApp` và `getFirestore` độc lập với `js/auth.js`).
-
-`limit(20)` và `orderBy("createdAt", "desc")` khớp AC-07d ("tối đa 20 phòng mới nhất, sắp xếp theo ngày tạo giảm dần").
-
-**Giới hạn:** Chưa tạo 21+ phòng để xác nhận phòng thứ 21 không hiển thị. Defer theo quyết định của nhóm. **Không đánh dấu PASS** — chỉ ghi VERIFIED BY CODE REVIEW.
-
----
-
+**Kết quả code review (giữ lại để tham chiếu):**
+- `auth.html` dòng 509–512: `orderBy('createdAt', 'desc')` + `limit(20)`, Firebase `db` khởi tạo riêng trong trang.
+- `js/auth.js` dòng 133–135: query tương tự dùng cho các caller khác.
 ### T6 — Xóa phòng — PASS
 
 **Nhóm:** Danh sách phòng
@@ -206,7 +201,7 @@ Cả hai nơi triển khai đều có query đúng spec:
 | T2 | Luồng lỗi | PASS | showLoadError + nút Quay lại |
 | T3 | Luồng lỗi | PASS + GAP | Redirect đúng; thiếu thông báo ngữ cảnh AC-01b |
 | T4 | Luồng lỗi | PASS | Nút disabled ngăn submit |
-| T5 | Danh sách phòng | VERIFIED BY CODE REVIEW | Chưa test 21+ phòng thực tế |
+| T5 | Danh sách phòng | PASS | 21 documents Firestore, UI hiển thị đúng 20; X8CHDU ẩn nhưng còn trong Firestore |
 | T6 | Danh sách phòng | PASS | Xóa đúng 2 collection |
 | T7 | Guest | PASS | Guest chơi được, không ghi Firestore |
 | T8 | Custom ↔ Thường | PASS | isCustomRoom xóa đúng, phòng thường bình thường |
@@ -229,7 +224,6 @@ Cả hai nơi triển khai đều có query đúng spec:
 
 ## Giới hạn kiểm thử
 
-- **T5:** Chỉ verified by code review. `limit(20)` + `orderBy("createdAt", "desc")` đúng spec; hành vi thực tế với 21+ phòng chưa xác nhận.
 - **T7:** "Firestore không có document kết quả mới" kiểm tra trên tài khoản đang dùng để test — không xác minh được tài khoản guest (không có UID) vì guest không tạo document.
 
 ---
